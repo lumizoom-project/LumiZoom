@@ -558,6 +558,14 @@ jobs:
               foreach(var k in keys) keybd_event(k,0,0,UIntPtr.Zero);
               for(int i=keys.Length-1;i>=0;i--) keybd_event(keys[i],0,2,UIntPtr.Zero);
             }
+            [StructLayout(LayoutKind.Sequential)] public struct Point {public int X,Y;}
+            [DllImport("user32.dll")] public static extern bool GetCursorPos(out Point p);
+            [DllImport("user32.dll")] public static extern bool GetPhysicalCursorPos(out Point p);
+            public static void MoveAbsolute(int x,int y,int width,int height) {
+              uint nx=(uint)((x*65536L+32768)/width);
+              uint ny=(uint)((y*65536L+32768)/height);
+              mouse_event(0x8001,nx,ny,0,UIntPtr.Zero);
+            }
             public static void Click() { mouse_event(2,0,0,0,UIntPtr.Zero); mouse_event(4,0,0,0,UIntPtr.Zero); }
           }
           "@
@@ -601,6 +609,16 @@ jobs:
             [LzZoomProbe]::Toggle()
             $zoomActivated=$true
             Pump 1300
+            $screen=[Windows.Forms.Screen]::PrimaryScreen.Bounds
+            [LzZoomProbe]::MoveAbsolute(($physical.X+15),($physical.Y+15),$screen.Width,$screen.Height)
+            Pump 250
+            [LzZoomProbe]::MoveAbsolute($physical.X,$physical.Y,$screen.Width,$screen.Height)
+            Pump 500
+            $logicalNow=[LzZoomProbe+Point]::new(); $physicalNow=[LzZoomProbe+Point]::new()
+            [void][LzZoomProbe]::GetCursorPos([ref]$logicalNow)
+            [void][LzZoomProbe]::GetPhysicalCursorPos([ref]$physicalNow)
+            Write-Host "After post-zoom move: desktop=$($logicalNow.X),$($logicalNow.Y); physical=$($physicalNow.X),$($physicalNow.Y)"
+            if([Math]::Abs($physicalNow.X-$physical.X) -gt 3 -or [Math]::Abs($physicalNow.Y-$physical.Y) -gt 3){throw 'Injected movement did not position the physical pointer; click not scored'}
             [single]$factor=0; [int]$ox=0; [int]$oy=0
             [bool]$inputEnabled=$false
             $srcRect=[LzZoomProbe+Rect]::new(); $dstRect=[LzZoomProbe+Rect]::new()
