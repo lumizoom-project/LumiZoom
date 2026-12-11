@@ -540,6 +540,91 @@ jobs:
           $p=[Diagnostics.Process]::Start($si)
           if(-not $p -or $p.WaitForExit(5000)){throw 'LumiZoom did not stay alive'}
           Write-Host 'PASS application launch: alive 5 seconds'
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          Add-Type -TypeDefinition @"
+          using System;
+          using System.Runtime.InteropServices;
+          public static class LzZoomProbe {
+            [StructLayout(LayoutKind.Sequential)] public struct Rect { public int Left, Top, Right, Bottom; }
+            [DllImport("Magnification.dll",SetLastError=true)] public static extern bool MagInitialize();
+            [DllImport("Magnification.dll",SetLastError=true)] public static extern bool MagUninitialize();
+            [DllImport("Magnification.dll",SetLastError=true)] public static extern bool MagGetFullscreenTransform(out float zoom,out int x,out int y);
+            [DllImport("Magnification.dll",SetLastError=true)] public static extern bool MagGetInputTransform(out bool enabled,out Rect src,out Rect dest);
+            [DllImport("user32.dll")] public static extern bool SetPhysicalCursorPos(int x,int y);
+            [DllImport("user32.dll")] static extern void keybd_event(byte k,byte s,uint f,UIntPtr p);
+            [DllImport("user32.dll")] static extern void mouse_event(uint flags,uint x,uint y,uint data,UIntPtr info);
+            public static void Toggle() {
+              byte[] keys={0x11,0x12,0x10,0x39};
+              foreach(var k in keys) keybd_event(k,0,0,UIntPtr.Zero);
+              for(int i=keys.Length-1;i>=0;i--) keybd_event(keys[i],0,2,UIntPtr.Zero);
+            }
+            public static void Click() { mouse_event(2,0,0,0,UIntPtr.Zero); mouse_event(4,0,0,0,UIntPtr.Zero); }
+          }
+          "@
+          function Pump([int]$Milliseconds) {
+            $end=(Get-Date).AddMilliseconds($Milliseconds)
+            do { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 15 } while((Get-Date) -lt $end)
+          }
+          $script:lzProbeHit=''
+          $form=[Windows.Forms.Form]::new()
+          $form.Text='LumiZoom consent VM click fixture'
+          $form.FormBorderStyle=[Windows.Forms.FormBorderStyle]::None
+          $form.StartPosition=[Windows.Forms.FormStartPosition]::Manual
+          $form.AutoScaleMode=[Windows.Forms.AutoScaleMode]::None
+          $form.Location=[Drawing.Point]::new(0,0)
+          $form.ClientSize=[Drawing.Size]::new(310,250)
+          $form.TopMost=$true
+          $target=[Windows.Forms.Button]::new()
+          $target.Text='Mapped target'
+          $target.SetBounds(48,48,48,44)
+          $target.add_Click({$script:lzProbeHit='Mapped target'})
+          $decoy=[Windows.Forms.Button]::new()
+          $decoy.Text='Unmapped'
+          $decoy.SetBounds(120,116,48,44)
+          $decoy.add_Click({$script:lzProbeHit='Unmapped'})
+          $form.Controls.Add($target)
+          $form.Controls.Add($decoy)
+          $magnificationApiReady=$false
+          $zoomActivated=$false
+          try {
+            $form.Show(); $form.Activate(); Pump 600
+            $logical=$target.PointToScreen([Drawing.Point]::new([int]($target.Width/2),[int]($target.Height/2)))
+            $physical=$decoy.PointToScreen([Drawing.Point]::new([int]($decoy.Width/2),[int]($decoy.Height/2)))
+            if(-not [LzZoomProbe]::SetPhysicalCursorPos($physical.X,$physical.Y)){throw 'Cannot position pointer in VM desktop'}
+            Pump 300
+            [LzZoomProbe]::Click(); Pump 650
+            if($script:lzProbeHit -ne 'Unmapped'){throw 'Baseline real click did not hit the unmagnified fixture'}
+            Write-Host 'PASS baseline: physical point clicked the unmagnified control'
+            $script:lzProbeHit=''
+            if(-not [LzZoomProbe]::MagInitialize()){throw 'Magnification API is not available in the test session'}
+            $magnificationApiReady=$true
+            [LzZoomProbe]::Toggle()
+            $zoomActivated=$true
+            Pump 1300
+            [single]$factor=0; [int]$ox=0; [int]$oy=0
+            [bool]$inputEnabled=$false
+            $srcRect=[LzZoomProbe+Rect]::new(); $dstRect=[LzZoomProbe+Rect]::new()
+            $zoomRead=[LzZoomProbe]::MagGetFullscreenTransform([ref]$factor,[ref]$ox,[ref]$oy)
+            $inputRead=[LzZoomProbe]::MagGetInputTransform([ref]$inputEnabled,[ref]$srcRect,[ref]$dstRect)
+            Write-Host "Zoom query: read=$zoomRead level=$factor x=$ox y=$oy; input query: read=$inputRead enabled=$inputEnabled"
+            if(-not $zoomRead -or $factor -lt 1.5 -or -not $inputRead -or -not $inputEnabled){
+              throw 'The VM did not expose both active magnification and input transform'
+            }
+            $lx=$srcRect.Left+($physical.X-$dstRect.Left)*($srcRect.Right-$srcRect.Left)/($dstRect.Right-$dstRect.Left)
+            $ly=$srcRect.Top+($physical.Y-$dstRect.Top)*($srcRect.Bottom-$srcRect.Top)/($dstRect.Bottom-$dstRect.Top)
+            $targetBounds=$target.RectangleToScreen($target.ClientRectangle)
+            Write-Host "Coordinates physical=$($physical.X),$($physical.Y) mapped=$lx,$ly target=$targetBounds"
+            if(-not $targetBounds.Contains([int]$lx,[int]$ly)){throw 'Test geometry does not map onto the target; cannot score the click'}
+            [LzZoomProbe]::Click(); Pump 650
+            Write-Host "Physical click delivered to: $script:lzProbeHit"
+            if($script:lzProbeHit -ne 'Mapped target'){throw 'Click did not reach the mapped control with zoom active'}
+            Write-Host 'PASS real pointer click with LumiZoom active landed on the magnified control'
+          } finally {
+            if($zoomActivated){[LzZoomProbe]::Toggle(); Pump 450}
+            if($magnificationApiReady){[void][LzZoomProbe]::MagUninitialize()}
+            $form.Close()
+            $form.Dispose()
+          }
           $p.Kill(); $p.WaitForExit()
           $uninstaller=Get-ChildItem -LiteralPath $base -Filter 'unins*.exe' | Select-Object -First 1
           if(-not $uninstaller){throw 'No uninstaller'}
