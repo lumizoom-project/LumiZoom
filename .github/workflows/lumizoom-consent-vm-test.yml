@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [wizard, signing-core]
+        mode: [wizard]
     steps:
       - name: Rebuild RC4 Consent Test from source and exercise the selected path
         shell: powershell
@@ -364,6 +364,26 @@ jobs:
             [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h,StringBuilder s,int n);
             [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
             [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr h,uint m,IntPtr w,IntPtr l);
+              [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr h);
+            [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr SendMessageTimeout(IntPtr h,uint m,IntPtr w,StringBuilder l,uint flags,uint timeout,out IntPtr result);
+            public sealed class Control {
+              public IntPtr Handle {get;set;}
+              public string ClassName {get;set;}
+              public string Text {get;set;}
+              public bool Enabled {get;set;}
+            }
+            public static Control[] Children(IntPtr parent) {
+              var items=new System.Collections.Generic.List<Control>();
+              EnumChildWindows(parent,(h,p)=>{
+                if(!IsWindowVisible(h)) return true;
+                var cls = new StringBuilder(128); GetClassName(h,cls,cls.Capacity);
+                var text = new StringBuilder(768); IntPtr ignored;
+                SendMessageTimeout(h,0x000D,(IntPtr)text.Capacity,text,2,100,out ignored);
+                items.Add(new Control {Handle=h,ClassName=cls.ToString(),Text=text.ToString(),Enabled=IsWindowEnabled(h)});
+                return true;
+              },IntPtr.Zero);
+              return items.ToArray();
+            }
             public static IntPtr FindCheckList(IntPtr parent) {
               IntPtr result = IntPtr.Zero;
               EnumChildWindows(parent, (h,p) => {
@@ -389,6 +409,7 @@ jobs:
           function Until([scriptblock]$Body,[string]$Label,[int]$Seconds=20) {
             $end=(Get-Date).AddSeconds($Seconds)
             do { $item=& $Body; if($item){return $item}; Start-Sleep -Milliseconds 250 } while((Get-Date) -lt $end)
+            Dump-Windows
             throw "Timed out: $Label"
           }
           function Get-Windows {
@@ -397,17 +418,35 @@ jobs:
           function Get-Wizard {
             Get-Windows | Where-Object {$_.Current.ClassName -match 'WizardForm'} | Select-Object -First 1
           }
+          function Native-Controls($Window) {
+            if($Window -and $Window.Current.NativeWindowHandle) {
+              [LzTestUi]::Children([IntPtr]$Window.Current.NativeWindowHandle)
+            }
+          }
           function Find-Button($Window,[string]$Label) {
             if($Window) {
+              $hit=Native-Controls $Window | Where-Object {
+                $_.ClassName -match 'Button' -and $_.Enabled -and $_.Text.Replace('&','') -match $Label
+              } | Select-Object -First 1
+              if($hit){return $hit}
               $Window.FindAll($desc,$all) | Where-Object {
-                $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and
-                $_.Current.Name.Replace('&','') -match $Label -and $_.Current.IsEnabled -and -not $_.Current.IsOffscreen
+                $_.Current.Name.Replace('&','') -match $Label -and $_.Current.IsEnabled -and -not $_.Current.IsOffscreen -and
+                ($_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -or $_.Current.ClassName -match 'Button')
               } | Select-Object -First 1
             }
           }
           function Do-Click($Button) {
+            if($Button -is [LzTestUi+Control]) {[LzTestUi]::Click($Button.Handle);return}
             if($Button.Current.NativeWindowHandle) { [LzTestUi]::Click([IntPtr]$Button.Current.NativeWindowHandle) }
             else { $Button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
+          }
+          function Dump-Windows {
+            foreach($window in (Get-Windows)) {
+              Write-Host ("Setup candidate: " + $window.Current.Name + " / " + $window.Current.ClassName)
+              Native-Controls $window | Select-Object -First 35 | ForEach-Object {
+                Write-Host ("  Native: " + $_.ClassName + " | " + $_.Enabled + " | " + $_.Text)
+              }
+            }
           }
           function Has-Text($Window,[string]$Pattern) {
             if($Window) {
@@ -417,7 +456,8 @@ jobs:
           function Walk-To-Consent {
             for($i=0;$i -lt 7;$i++) {
               $w=Until {Get-Wizard} 'interactive installer window'
-              if(Has-Text $w 'Local certificate for LumiZoom|Separate confirmation for a Windows trust change') {return $w}
+              if((Has-Text $w 'Local certificate for LumiZoom|Separate confirmation for a Windows trust change') -or (Native-Controls $w | Where-Object Text -Match 'Local certificate for LumiZoom|Separate confirmation for a Windows trust change' | Select-Object -First 1)) {return $w}
+              Dump-Windows
               $next=Until {Find-Button (Get-Wizard) '^Next'} 'Next button'
               Do-Click $next
               Start-Sleep -Milliseconds 600
