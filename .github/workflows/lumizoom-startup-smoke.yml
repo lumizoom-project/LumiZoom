@@ -1,0 +1,89 @@
+name: LumiZoom public installer startup smoke test
+on:
+  push:
+    branches:
+      - test/compare-rc2-rc4-startup
+    paths:
+      - .github/workflows/lumizoom-startup-smoke.yml
+permissions: {}
+jobs:
+  smoke:
+    name: ${{ matrix.version }}
+    runs-on: windows-2025
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: RC2
+            tag: v1.0.0-rc.2
+            file: LumiZoom-1.0-RC2-Setup.exe
+            sha256: 97588f0ad4b90724b41191d99aefe8f03e4c6fdfb3eb5b7300d027dc229437c5
+          - version: RC4
+            tag: v1.0.0-rc.4
+            file: LumiZoom-1.0-RC4-Profiles-Setup-x64.exe
+            sha256: ffe160f92b71b1150bddd66ff46754003a07f2b3918432a66848e794b415684b
+    steps:
+      - name: Verify published file, install, check trust and launch from shell
+        shell: powershell
+        env:
+          RELEASE_TAG: ${{ matrix.tag }}
+          RELEASE_FILE: ${{ matrix.file }}
+          EXPECTED_SHA256: ${{ matrix.sha256 }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installDir = Join-Path $env:ProgramFiles 'LumiZoom'
+          $exe = Join-Path $installDir 'LumiZoom.exe'
+          $subject = 'CN=LumiZoom Local UIAccess'
+          if ((Test-Path -LiteralPath $exe) -or
+              @(Get-ChildItem Cert:\LocalMachine\Root,Cert:\CurrentUser\Root |
+                Where-Object Subject -eq $subject).Count -ne 0) {
+            throw 'The runner is not clean for LumiZoom'
+          }
+          Write-Host ('Windows: ' + (Get-CimInstance Win32_OperatingSystem).Caption)
+          Write-Host ('Shell session: ' + [Diagnostics.Process]::GetCurrentProcess().SessionId)
+          $installer = Join-Path $env:RUNNER_TEMP $env:RELEASE_FILE
+          $log = Join-Path $env:RUNNER_TEMP 'lumizoom-install.log'
+          Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/lumizoom-project/LumiZoom/releases/download/$env:RELEASE_TAG/$env:RELEASE_FILE" -OutFile $installer
+          if ((Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash -ine $env:EXPECTED_SHA256) {
+            throw 'Published installer SHA-256 mismatch'
+          }
+          Write-Host 'Published installer SHA-256 matches'
+          $setup = Start-Process -FilePath $installer -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/LOG="' + $log + '"')) -PassThru -Wait
+          Write-Host "Installer exit code: $($setup.ExitCode)"
+          if (Test-Path -LiteralPath $log) {
+            Get-Content -LiteralPath $log | Select-String 'Prepare-LumiZoom|exit code|error|failed' | ForEach-Object { Write-Host $_.Line }
+          }
+          if ($setup.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $exe)) {
+            throw 'Installation did not produce the expected executable'
+          }
+          $info = (Get-Item -LiteralPath $exe).VersionInfo
+          $sig = Get-AuthenticodeSignature -LiteralPath $exe
+          Write-Host "Installed version: $($info.ProductVersion)"
+          Write-Host "Authenticode: $($sig.Status) / $($sig.StatusMessage)"
+          if ($sig.SignerCertificate) {
+            $thumb = $sig.SignerCertificate.Thumbprint
+            Write-Host "Signer: $($sig.SignerCertificate.Subject)"
+            Write-Host "Signer in machine Root: $(Test-Path "Cert:\LocalMachine\Root\$thumb")"
+            Write-Host "Signer registry entry in user Root: $(Test-Path "HKCU:\Software\Microsoft\SystemCertificates\Root\Certificates\$thumb")"
+          }
+          $start = New-Object Diagnostics.ProcessStartInfo
+          $start.FileName = $exe
+          $start.WorkingDirectory = $installDir
+          $start.UseShellExecute = $true
+          try {
+            $app = [Diagnostics.Process]::Start($start)
+          } catch {
+            $errors = @()
+            for ($e = $_.Exception; $null -ne $e; $e = $e.InnerException) {
+              if ($e -is [ComponentModel.Win32Exception]) {
+                Write-Host "ShellExecute native error: $($e.NativeErrorCode)"
+              }
+              $errors += $e.Message
+            }
+            throw ("Shell launch failed: " + ($errors -join ' | '))
+          }
+          if ($null -eq $app) { throw 'Shell did not return a process' }
+          if ($app.WaitForExit(8000)) { throw "Process exited within 8 seconds, code $($app.ExitCode)" }
+          Write-Host 'Shell launch succeeded; process stayed alive for at least 8 seconds'
+          if ($sig.Status -ne 'Valid') { throw 'Process started, but installed Authenticode validation did not pass' }
