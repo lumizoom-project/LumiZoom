@@ -1,0 +1,503 @@
+name: LumiZoom consent installer on disposable Windows
+on:
+  push:
+    branches:
+      - test/compare-rc2-rc4-startup
+    paths:
+      - .github/workflows/lumizoom-consent-vm-test.yml
+permissions: {}
+jobs:
+  test:
+    name: ${{ matrix.mode }}
+    runs-on: windows-2025
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [wizard, signing-core]
+    steps:
+      - name: Rebuild RC4 Consent Test from source and exercise the selected path
+        shell: powershell
+        env:
+          TEST_MODE: ${{ matrix.mode }}
+        run: |
+          $ErrorActionPreference='Stop'
+          $root=Join-Path $env:RUNNER_TEMP 'LumiZoom-Consent-RC4'
+          New-Item -ItemType Directory -Path $root -Force | Out-Null
+          $src=Join-Path $root 'src'
+          git clone --depth 1 --branch v1.0.0-rc.4 https://github.com/lumizoom-project/LumiZoom.git $src
+          if($LASTEXITCODE -ne 0 -or (git -C $src rev-parse HEAD).Trim() -ne 'b8f83437522c0aa5041ceadd921cded4e328c0b1'){throw 'Source checkout verification failed'}
+          $iss=@'
+          #define MyAppName "LumiZoom"
+          #define MyAppVersion "1.0.0 RC4 Consent Test"
+          #define MyAppPublisher "Łukasz Kuczek"
+          #define MyAppExeName "LumiZoom.exe"
+          
+          [Setup]
+          AppId={{93BA52B9-3AE3-4FBF-BB1D-B87C1C789BE9}
+          AppName={#MyAppName}
+          AppVersion={#MyAppVersion}
+          AppVerName={#MyAppName} {#MyAppVersion}
+          AppPublisher={#MyAppPublisher}
+          AppPublisherURL=https://github.com/lumizoom-project/LumiZoom
+          AppSupportURL=https://github.com/lumizoom-project/LumiZoom/issues
+          DefaultDirName={autopf}\LumiZoom
+          DisableDirPage=yes
+          UsePreviousAppDir=no
+          DefaultGroupName=LumiZoom
+          DisableProgramGroupPage=yes
+          PrivilegesRequired=admin
+          ArchitecturesAllowed=x64compatible
+          ArchitecturesInstallIn64BitMode=x64compatible
+          OutputDir=..\out
+          OutputBaseFilename=LumiZoom-1.0-RC4-Consent-Test-x64
+          SetupIconFile=assets\LumiZoom.ico
+          UninstallDisplayIcon={app}\LumiZoom.ico
+          Compression=lzma2/max
+          SolidCompression=yes
+          WizardStyle=modern
+          CloseApplications=yes
+          CloseApplicationsFilter=LumiZoom.exe
+          AppMutex=Local\LumiZoom.SingleInstance
+          VersionInfoVersion=1.0.0.4
+          VersionInfoCompany={#MyAppPublisher}
+          VersionInfoDescription=LumiZoom — instalator
+          VersionInfoProductName={#MyAppName}
+          VersionInfoProductVersion=1.0.0.4
+          
+          [Languages]
+          Name: "english"; MessagesFile: "compiler:Default.isl"
+          Name: "polish"; MessagesFile: "compiler:Languages\Polish.isl"
+          
+          [CustomMessages]
+          english.TrustTitle=Local certificate for LumiZoom
+          polish.TrustTitle=Lokalny certyfikat LumiZoom
+          english.TrustSubtitle=Separate confirmation for a Windows trust change
+          polish.TrustSubtitle=Osobna zgoda na zmianę zaufania w systemie Windows
+          english.TrustDetails=To make mouse clicks work in the magnified view, Setup must sign LumiZoom using a new certificate created on this PC and add its public part to the computer's trusted roots. This trust applies to the whole PC. Setup does not import a certificate from another PC. If you do not agree, cancel now.
+          polish.TrustDetails=Aby kliknięcia trafiały w powiększony obraz, instalator podpisze LumiZoom nowym certyfikatem utworzonym na tym komputerze i doda jego część publiczną do zaufanych certyfikatów głównych całego komputera. Instalator nie importuje certyfikatu z innego komputera. Jeśli nie wyrażasz zgody, anuluj instalację.
+          english.TrustAccept=I agree to add this new local certificate.
+          polish.TrustAccept=Zgadzam się na dodanie nowego lokalnego certyfikatu.
+          english.TrustRequired=Setup needs your explicit consent to add the local certificate. Without it, cancel Setup. Silent installation is not supported.
+          polish.TrustRequired=Wymagana jest osobna zgoda na dodanie lokalnego certyfikatu. Bez zgody anuluj instalację. Tryb cichy nie jest obsługiwany.
+          english.TrustFailed=LumiZoom was not started because local signing or Windows trust verification failed. Check LumiZoom-UIAccess.log in the installation folder, if available.
+          polish.TrustFailed=LumiZoom nie został uruchomiony: podpis lokalny lub weryfikacja zaufania nie powiodły się. Sprawdź plik LumiZoom-UIAccess.log w folderze programu, jeśli jest dostępny.
+          english.AppRunning=LumiZoom is currently running. Close it from the tray icon menu and run the installer again.
+          polish.AppRunning=LumiZoom jest obecnie uruchomiony. Zamknij go z menu ikony w zasobniku i ponownie uruchom instalator.
+          english.AlreadyInstalled=LumiZoom version %1 is already installed.%n%nDo you want to update or repair it?
+          polish.AlreadyInstalled=LumiZoom w wersji %1 jest już zainstalowany.%n%nCzy chcesz go zaktualizować lub naprawić?
+          
+          [Tasks]
+          Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
+          
+          [Files]
+          Source: "app-publish\LumiZoom.exe"; DestDir: "{app}"; Flags: ignoreversion
+          Source: "assets\LumiZoom.ico"; DestDir: "{app}"; Flags: ignoreversion
+          Source: "Prepare-LumiZoom.ps1"; DestDir: "{app}"; Flags: ignoreversion
+          
+          [InstallDelete]
+          Type: files; Name: "{commondesktop}\LumiZoom.lnk"
+          
+          [Icons]
+          Name: "{autoprograms}\LumiZoom"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\LumiZoom.ico"
+          Name: "{commondesktop}\LumiZoom"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\LumiZoom.ico"; Tasks: desktopicon
+          
+          [Run]
+          Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,LumiZoom}"; Flags: shellexec nowait postinstall skipifsilent runasoriginaluser unchecked; Check: CanLaunchLumiZoom
+          
+          [UninstallRun]
+          Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File ""{app}\Prepare-LumiZoom.ps1"" -Remove"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveOwnedUIAccessCert"
+          
+          [UninstallDelete]
+          Type: files; Name: "{app}\LumiZoom-UIAccess.log"
+          
+          [Code]
+          var
+            TrustPage: TInputOptionWizardPage;
+            SigningSucceeded: Boolean;
+          
+          procedure InitializeWizard();
+          begin
+            TrustPage := CreateInputOptionPage(wpSelectTasks,
+              ExpandConstant('{cm:TrustTitle}'), ExpandConstant('{cm:TrustSubtitle}'),
+              ExpandConstant('{cm:TrustDetails}'), False, False);
+            TrustPage.Add(ExpandConstant('{cm:TrustAccept}'));
+            TrustPage.Values[0] := False;
+          end;
+          
+          function NextButtonClick(CurPageID: Integer): Boolean;
+          begin
+            Result := True;
+            if (CurPageID = TrustPage.ID) and not TrustPage.Values[0] then
+            begin
+              MsgBox(ExpandConstant('{cm:TrustRequired}'), mbInformation, MB_OK);
+              Result := False;
+            end;
+          end;
+          
+          function PrepareToInstall(var NeedsRestart: Boolean): String;
+          begin
+            Result := '';
+            if WizardSilent or not TrustPage.Values[0] then
+              Result := ExpandConstant('{cm:TrustRequired}');
+          end;
+          
+          procedure CurStepChanged(CurStep: TSetupStep);
+          var
+            Code: Integer;
+            Started: Boolean;
+          begin
+            if CurStep = ssPostInstall then
+            begin
+              if WizardSilent or not TrustPage.Values[0] then
+                RaiseException(ExpandConstant('{cm:TrustRequired}'));
+              Code := -1;
+              Started := Exec(
+                ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+                ExpandConstant('-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "{app}\Prepare-LumiZoom.ps1"'),
+                ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, Code);
+              if not Started or (Code <> 0) then
+              begin
+                Log(Format('Local UIAccess signing failed. Exit/system code: %d', [Code]));
+                RaiseException(ExpandConstant('{cm:TrustFailed}'));
+              end;
+              SigningSucceeded := True;
+            end;
+          end;
+          
+          function CanLaunchLumiZoom(): Boolean;
+          begin
+            Result := SigningSucceeded;
+          end;
+          
+          function InitializeUninstall(): Boolean;
+          begin
+            Result := not CheckForMutexes('Local\LumiZoom.SingleInstance');
+            if not Result then
+              MsgBox(ExpandConstant('{cm:AppRunning}'), mbError, MB_OK);
+          end;
+          
+          function InitializeSetup(): Boolean;
+          var
+            InstalledVersion: String;
+            UninstallKey: String;
+          begin
+            Result := False;
+          
+            if CheckForMutexes('Local\LumiZoom.SingleInstance') then
+            begin
+              MsgBox(ExpandConstant('{cm:AppRunning}'), mbError, MB_OK);
+              Exit;
+            end;
+          
+            UninstallKey := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{93BA52B9-3AE3-4FBF-BB1D-B87C1C789BE9}_is1';
+            if RegQueryStringValue(HKLM64, UninstallKey, 'DisplayVersion', InstalledVersion) then
+            begin
+              if not WizardSilent then
+              begin
+                if MsgBox(FmtMessage(ExpandConstant('{cm:AlreadyInstalled}'), [InstalledVersion]),
+                  mbConfirmation, MB_YESNO) <> IDYES then
+                  Exit;
+              end;
+            end;
+          
+            Result := True;
+          end;
+          
+          '@
+          $script=@'
+          param([switch]$Remove)
+          $ErrorActionPreference = 'Stop'
+          $root = 'Cert:\LocalMachine\Root'
+          $my = 'Cert:\LocalMachine\My'
+          $exe = Join-Path $PSScriptRoot 'LumiZoom.exe'
+          $marker = Join-Path $PSScriptRoot 'LumiZoom-uiaccess-thumbprint.txt'
+          $log = Join-Path $PSScriptRoot 'LumiZoom-UIAccess.log'
+          
+          function Read-OwnedThumbprint {
+              if (-not (Test-Path -LiteralPath $marker)) { return }
+              $value = (Get-Content -LiteralPath $marker -Raw).Trim()
+              if ($value -notmatch '\A[0-9A-Fa-f]{40}\z') { throw 'Invalid LumiZoom certificate marker.' }
+              return $value
+          }
+          
+          function Remove-OwnedRoot([string]$Thumbprint) {
+              if (-not $Thumbprint) { return }
+              $path = Join-Path $root $Thumbprint
+              if (Test-Path -LiteralPath $path) {
+                  $entry = Get-Item -LiteralPath $path
+                  if ($entry.Subject -notmatch '\ACN=LumiZoom Consent Test [0-9a-f]{32}\z') {
+                      throw 'Certificate does not belong to this installer; left unchanged.'
+                  }
+                  Remove-Item -LiteralPath $path
+              }
+          }
+          
+          $previous = $null
+          $newThumb = $null
+          $cert = $null
+          $committed = $false
+          try {
+              $previous = Read-OwnedThumbprint
+              if ($Remove) {
+                  Remove-OwnedRoot $previous
+                  if (Test-Path -LiteralPath $marker) { Remove-Item -LiteralPath $marker }
+                  exit 0
+              }
+          
+              if ((Get-AuthenticodeSignature -LiteralPath $exe).Status -ne 'NotSigned') {
+                  throw 'Expected an unsigned release binary; refused to replace its existing signature.'
+              }
+          
+              $opts = @{
+                  Type = 'CodeSigningCert'
+                  Subject = ('CN=LumiZoom Consent Test ' + [Guid]::NewGuid().ToString('N'))
+                  CertStoreLocation = $my
+                  KeyExportPolicy = 'NonExportable'
+                  HashAlgorithm = 'SHA256'
+                  NotAfter = (Get-Date).AddYears(2)
+              }
+              $cert = New-SelfSignedCertificate @opts
+              $newThumb = $cert.Thumbprint
+              $public = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($cert.RawData)
+              $store = [System.Security.Cryptography.X509Certificates.X509Store]::new('Root', 'LocalMachine')
+              try {
+                  $store.Open([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite)
+                  $store.Add($public)
+              } finally { $store.Close(); $public.Dispose() }
+          
+              $signed = Set-AuthenticodeSignature -FilePath $exe -Certificate $cert -HashAlgorithm SHA256
+              if ($signed.Status -ne 'Valid' -or $signed.SignerCertificate.Thumbprint -ne $newThumb) {
+                  throw ('LumiZoom Authenticode validation failed: ' + $signed.StatusMessage)
+              }
+              $cert.Dispose()
+              Remove-Item -LiteralPath (Join-Path $my $newThumb) -DeleteKey
+              $finalSignature = Get-AuthenticodeSignature -LiteralPath $exe
+              if ($finalSignature.Status -ne 'Valid' -or $finalSignature.SignerCertificate.Thumbprint -ne $newThumb) {
+                  throw 'LumiZoom signature failed verification after deletion of the private key.'
+              }
+          
+              Set-Content -LiteralPath $marker -Value $newThumb -Encoding ASCII
+              $committed = $true
+              if ($previous -and $previous -ne $newThumb) {
+                  try { Remove-OwnedRoot $previous } catch { Add-Content -LiteralPath $log -Value ("Old local root cleanup: " + $_.Exception.Message) }
+              }
+              Add-Content -LiteralPath $log -Value 'LumiZoom.exe signature verified; temporary signing key deleted.'
+              exit 0
+          } catch {
+              $message = $_.Exception.Message
+              try { Add-Content -LiteralPath $log -Value $message } catch {}
+              if ($newThumb -and -not $committed) {
+                  try { if ($cert) { $cert.Dispose() } } catch {}
+                  try {
+                      $keyPath = Join-Path $my $newThumb
+                      if (Test-Path -LiteralPath $keyPath) { Remove-Item -LiteralPath $keyPath -DeleteKey }
+                  } catch { try { Add-Content -LiteralPath $log -Value ("Key cleanup failed: " + $_.Exception.Message) } catch {} }
+                  try { Remove-OwnedRoot $newThumb } catch { try { Add-Content -LiteralPath $log -Value ("Root cleanup failed: " + $_.Exception.Message) } catch {} }
+              }
+              [Console]::Error.WriteLine($message)
+              exit 1
+          }
+          
+          '@
+          [IO.File]::WriteAllText((Join-Path $src 'LumiZoom-Consent.iss'),$iss,[Text.UTF8Encoding]::new($true))
+          [IO.File]::WriteAllText((Join-Path $src 'Prepare-LumiZoom.ps1'),$script,[Text.UTF8Encoding]::new($true))
+          $env:DOTNET_CLI_TELEMETRY_OPTOUT='1'
+          $env:DOTNET_GENERATE_ASPNET_CERTIFICATE='false'
+          Push-Location $src
+          try {
+            $sdk=((dotnet --list-sdks | Where-Object { $_ -match '^8\.0\.' } | Select-Object -Last 1) -split ' ')[0]
+            if($sdk){dotnet new globaljson --sdk-version $sdk --force | Out-Null}
+            dotnet publish LumiZoom.csproj -c Release -r win-x64 --self-contained true -o app-publish -p:NuGetAudit=false
+            if($LASTEXITCODE -ne 0){throw 'Application build failed'}
+          } finally {Pop-Location}
+          if((Get-AuthenticodeSignature -LiteralPath (Join-Path $src 'app-publish\LumiZoom.exe')).Status -ne 'NotSigned'){throw 'Expected unsigned build output'}
+          if($env:TEST_MODE -eq 'signing-core') {
+          
+          $dest=Join-Path $env:ProgramFiles 'LumiZoom consent core test'
+          New-Item -ItemType Directory -Path $dest -Force | Out-Null
+          $exe=Join-Path $dest 'LumiZoom.exe'
+          $helper=Join-Path $dest 'Prepare-LumiZoom.ps1'
+          Copy-Item -LiteralPath (Join-Path $src 'app-publish\LumiZoom.exe') -Destination $exe
+          Copy-Item -LiteralPath (Join-Path $src 'Prepare-LumiZoom.ps1') -Destination $helper
+          powershell -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File $helper
+          if($LASTEXITCODE -ne 0){
+            $log=Join-Path $dest 'LumiZoom-UIAccess.log'
+            if(Test-Path -LiteralPath $log){Get-Content -LiteralPath $log}
+            throw "Signing helper returned $LASTEXITCODE"
+          }
+          $sig=Get-AuthenticodeSignature -LiteralPath $exe
+          if($sig.Status -ne 'Valid' -or -not $sig.SignerCertificate){throw 'Signature not valid'}
+          $thumb=$sig.SignerCertificate.Thumbprint
+          if(-not (Test-Path "Cert:\LocalMachine\Root\$thumb") -or (Test-Path "Cert:\LocalMachine\My\$thumb")){throw 'Wrong certificate store state'}
+          Write-Host 'PASS signing helper: valid signature, trusted root, temporary certificate removed'
+          $si=New-Object Diagnostics.ProcessStartInfo
+          $si.FileName=$exe
+          $si.UseShellExecute=$true
+          $p=[Diagnostics.Process]::Start($si)
+          if(-not $p -or $p.WaitForExit(5000)){throw 'LumiZoom did not stay alive'}
+          Write-Host 'PASS application launch with newly signed binary: alive 5 seconds'
+          $p.Kill(); $p.WaitForExit()
+          powershell -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File $helper -Remove
+          if($LASTEXITCODE -ne 0 -or (Test-Path "Cert:\LocalMachine\Root\$thumb")){throw 'Certificate cleanup failed'}
+          Write-Host 'PASS removal helper: only the new local root removed'
+          
+          } else {
+            $download=Join-Path $root 'inno-portable.exe'
+            Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe' -OutFile $download -TimeoutSec 100
+            if((Get-FileHash -LiteralPath $download).Hash -ine '8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0'){throw 'Compiler SHA-256 mismatch'}
+            $dest=Join-Path $root 'inno'
+            $tool=Start-Process -FilePath $download -ArgumentList @('/PORTABLE=1','/CURRENTUSER','/VERYSILENT','/SUPPRESSMSGBOXES','/SP-','/NORESTART','/NOICONS',('/DIR="'+$dest+'"')) -PassThru -WindowStyle Hidden
+            if(-not $tool.WaitForExit(40000) -or $tool.ExitCode -ne 0){throw 'Compiler unpack failed'}
+            & (Join-Path $dest 'ISCC.exe') (Join-Path $src 'LumiZoom-Consent.iss')
+            if($LASTEXITCODE -ne 0){throw 'Installer build failed'}
+            $setup=Join-Path $root 'out\LumiZoom-1.0-RC4-Consent-Test-x64.exe'
+          
+          Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+          Add-Type -TypeDefinition @"
+          using System;
+          using System.Runtime.InteropServices;
+          using System.Text;
+          public static class LzTestUi {
+            public delegate bool EnumProc(IntPtr h, IntPtr p);
+            [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr h, EnumProc p, IntPtr l);
+            [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h,StringBuilder s,int n);
+            [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr h,uint m,IntPtr w,IntPtr l);
+            public static IntPtr FindCheckList(IntPtr parent) {
+              IntPtr result = IntPtr.Zero;
+              EnumChildWindows(parent, (h,p) => {
+                var s = new StringBuilder(128); GetClassName(h,s,s.Capacity);
+                if (s.ToString().Equals("TNewCheckListBox",StringComparison.OrdinalIgnoreCase)) { result=h; return false; }
+                return true;
+              }, IntPtr.Zero);
+              return result;
+            }
+            public static void ToggleFirst(IntPtr h) {
+              var point=(IntPtr)((10 << 16) | 9);
+              PostMessage(h,0x0201,(IntPtr)1,point);
+              PostMessage(h,0x0202,IntPtr.Zero,point);
+            }
+            public static void Click(IntPtr h) { PostMessage(h,0x00F5,IntPtr.Zero,IntPtr.Zero); }
+          }
+          "@
+          $AE=[System.Windows.Automation.AutomationElement]
+          $all=[System.Windows.Automation.Condition]::TrueCondition
+          $child=[System.Windows.Automation.TreeScope]::Children
+          $desc=[System.Windows.Automation.TreeScope]::Descendants
+          
+          function Until([scriptblock]$Body,[string]$Label,[int]$Seconds=20) {
+            $end=(Get-Date).AddSeconds($Seconds)
+            do { $item=& $Body; if($item){return $item}; Start-Sleep -Milliseconds 250 } while((Get-Date) -lt $end)
+            throw "Timed out: $Label"
+          }
+          function Get-Windows {
+            $AE::RootElement.FindAll($child,$all) | Where-Object { $_.Current.Name -match 'LumiZoom|Exit Setup' }
+          }
+          function Get-Wizard {
+            Get-Windows | Where-Object {$_.Current.ClassName -match 'WizardForm'} | Select-Object -First 1
+          }
+          function Find-Button($Window,[string]$Label) {
+            if($Window) {
+              $Window.FindAll($desc,$all) | Where-Object {
+                $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and
+                $_.Current.Name.Replace('&','') -match $Label -and $_.Current.IsEnabled -and -not $_.Current.IsOffscreen
+              } | Select-Object -First 1
+            }
+          }
+          function Do-Click($Button) {
+            if($Button.Current.NativeWindowHandle) { [LzTestUi]::Click([IntPtr]$Button.Current.NativeWindowHandle) }
+            else { $Button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
+          }
+          function Has-Text($Window,[string]$Pattern) {
+            if($Window) {
+              $Window.FindAll($desc,$all) | Where-Object {-not $_.Current.IsOffscreen -and $_.Current.Name -match $Pattern} | Select-Object -First 1
+            }
+          }
+          function Walk-To-Consent {
+            for($i=0;$i -lt 7;$i++) {
+              $w=Until {Get-Wizard} 'interactive installer window'
+              if(Has-Text $w 'Local certificate for LumiZoom|Separate confirmation for a Windows trust change') {return $w}
+              $next=Until {Find-Button (Get-Wizard) '^Next'} 'Next button'
+              Do-Click $next
+              Start-Sleep -Milliseconds 600
+            }
+            throw 'Could not reach the separate consent page'
+          }
+          function Roots {
+            @(Get-ChildItem Cert:\LocalMachine\Root | Where-Object Subject -Like 'CN=LumiZoom Consent Test *')
+          }
+          function Assert-Clean([string]$Phase) {
+            if((Test-Path -LiteralPath $exe) -or @(Roots).Count) {throw "$Phase wrote app or certificate unexpectedly"}
+            Write-Host "PASS $Phase : no app or trusted certificate"
+          }
+          $exe=Join-Path $env:ProgramFiles 'LumiZoom\LumiZoom.exe'
+          $base=Join-Path $env:ProgramFiles 'LumiZoom'
+          Assert-Clean 'baseline'
+          $silent=Start-Process -FilePath $setup -ArgumentList @('/LANG=english','/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-') -PassThru -WindowStyle Hidden
+          if(-not $silent.WaitForExit(20000)){throw 'Silent attempt did not finish in time'}
+          if($silent.ExitCode -eq 0){throw 'Silent attempt should have been rejected'}
+          Assert-Clean 'silent attempt'
+          
+          $decline=Start-Process -FilePath $setup -ArgumentList @('/LANG=english','/SP-','/NORESTART') -PassThru
+          $wizard=Walk-To-Consent
+          Do-Click (Until {Find-Button (Get-Wizard) '^Next'} 'unchecked Next button')
+          $notice=Until { Get-Windows | ForEach-Object { Has-Text $_ 'needs your explicit consent' } | Select-Object -First 1 } 'consent required notice'
+          Write-Host 'PASS Next refused before consent'
+          $ok=Until { Get-Windows | ForEach-Object { Find-Button $_ '^OK$' } | Select-Object -First 1 } 'notice OK'
+          Do-Click $ok
+          Do-Click (Until {Find-Button (Get-Wizard) '^Cancel$'} 'Cancel')
+          $yes=Until { Get-Windows | ForEach-Object {Find-Button $_ '^Yes$'} | Select-Object -First 1 } 'confirm cancel'
+          Do-Click $yes
+          if(-not $decline.WaitForExit(15000)){throw 'Declined setup did not exit'}
+          Assert-Clean 'decline'
+          
+          $positiveLog=Join-Path $env:RUNNER_TEMP 'consent-accepted.log'
+          $accept=Start-Process -FilePath $setup -ArgumentList @('/LANG=english','/SP-','/NORESTART',('/LOG="'+$positiveLog+'"')) -PassThru
+          $wizard=Walk-To-Consent
+          $element=Has-Text $wizard '^I agree to add this new local certificate'
+          $usedToggle=$false
+          if($element) {
+            try {
+              $toggle=$element.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+              if($toggle.Current.ToggleState -ne [System.Windows.Automation.ToggleState]::Off){throw 'Consent was not off'}
+              $toggle.Toggle()
+              $usedToggle=$true
+            } catch [System.InvalidOperationException] {}
+          }
+          if(-not $usedToggle) {
+            $handle=[LzTestUi]::FindCheckList([IntPtr]$wizard.Current.NativeWindowHandle)
+            if($handle -eq [IntPtr]::Zero){throw 'Consent checklist is not accessible in CI'}
+            [LzTestUi]::ToggleFirst($handle)
+          }
+          Start-Sleep -Milliseconds 500
+          Do-Click (Until {Find-Button (Get-Wizard) '^Next'} 'accepted Next button')
+          Do-Click (Until {Find-Button (Get-Wizard) '^Install$'} 'Install after accepting')
+          try {
+            Do-Click (Until {Find-Button (Get-Wizard) '^Finish$'} 'Finish after signed installation' 80)
+          } catch {
+            if(Test-Path -LiteralPath $positiveLog){Get-Content -LiteralPath $positiveLog -Tail 35}
+            $detail=Join-Path $base 'LumiZoom-UIAccess.log'; if(Test-Path -LiteralPath $detail){Get-Content -LiteralPath $detail}
+            throw
+          }
+          if(-not $accept.WaitForExit(20000) -or $accept.ExitCode -ne 0){throw 'Accepted setup failed'}
+          $sig=Get-AuthenticodeSignature -LiteralPath $exe
+          if($sig.Status -ne 'Valid' -or -not $sig.SignerCertificate){throw 'Installed signature not valid'}
+          $thumb=$sig.SignerCertificate.Thumbprint
+          if(@(Roots).Count -ne 1 -or -not (Test-Path "Cert:\LocalMachine\Root\$thumb")){throw 'Wrong trusted certificate after install'}
+          if(Test-Path "Cert:\LocalMachine\My\$thumb"){throw 'Temporary signing certificate or key remains in My'}
+          Write-Host 'PASS explicit consent: app signed, one new root, signing certificate removed from My'
+          $si=New-Object Diagnostics.ProcessStartInfo
+          $si.FileName=$exe
+          $si.UseShellExecute=$true
+          $p=[Diagnostics.Process]::Start($si)
+          if(-not $p -or $p.WaitForExit(5000)){throw 'LumiZoom did not stay alive'}
+          Write-Host 'PASS application launch: alive 5 seconds'
+          $p.Kill(); $p.WaitForExit()
+          $uninstaller=Get-ChildItem -LiteralPath $base -Filter 'unins*.exe' | Select-Object -First 1
+          if(-not $uninstaller){throw 'No uninstaller'}
+          $un=Start-Process -FilePath $uninstaller.FullName -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') -PassThru -WindowStyle Hidden
+          if(-not $un.WaitForExit(20000) -or $un.ExitCode -ne 0){throw 'Uninstaller did not finish successfully'}
+          Assert-Clean 'uninstall'
+          
+          }
+          
