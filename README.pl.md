@@ -20,6 +20,8 @@ Niektóre narzędzia do powiększania ekranu są projektowane głównie z myśl�
 - regulowana szybkość śledzenia i czas animacji;
 - opcjonalne kolorowe podświetlenie kursora z wyborem koloru i przezroczystości;
 - zmieniany globalny skrót klawiaturowy;
+- opcjonalne skróty przybliżania i oddalania: klawisze modyfikujące w połączeniu z kółkiem lub przyciskami myszy, gdy lupa jest włączona;
+- nazwane profile powiększenia na górze menu otwieranego prawym przyciskiem myszy na ikonie LumiZoom;
 - motyw jasny, ciemny albo zgodny z systemem;
 - trzy wielkości czcionki interfejsu;
 - wielojęzyczny interfejs;
@@ -29,7 +31,7 @@ Niektóre narzędzia do powiększania ekranu są projektowane głównie z myśl�
 
 ## Zrzuty ekranu
 
-Poniższe zrzuty pokazują angielską wersję okna ustawień — skupiają się na aplikacji, a nie na całym pulpicie.
+Zrzuty pokazują wcześniejszy układ ustawień w wersji angielskiej. RC5 porządkuje ustawienia i dodaje opcjonalne skróty powiększania myszą.
 
 <p align="center">
   <img src="store-listing/en-US/1366px/01-main.png" alt="Główne ustawienia powiększenia" width="48%">
@@ -45,15 +47,16 @@ Poniższe zrzuty pokazują angielską wersję okna ustawień — skupiają się 
 
 ## Pobieranie
 
-### [Pobierz najnowsze wydanie LumiZoom dla Windows 10/11 (64-bit)](https://github.com/lumizoom-project/LumiZoom/releases/latest)
+### [LumiZoom 1.0 RC5 dla Windows 10/11 (64-bit)](https://github.com/lumizoom-project/LumiZoom/releases/tag/v1.0.0-rc.5)
 
 Zalecany instalator jest samowystarczalny i nie wymaga osobnej instalacji .NET.
 
-- [Pobierz instalator Windows (RC2, 64-bit)](https://github.com/lumizoom-project/LumiZoom/releases/download/v1.0.0-rc.2/LumiZoom-1.0-RC2-Setup.exe)
+- [Pobierz instalator RC5 (Windows x64)](https://github.com/lumizoom-project/LumiZoom/releases/download/v1.0.0-rc.5/LumiZoom-1.0-RC5-x64.exe)
 - [Wszystkie wydania i starsze wersje](https://github.com/lumizoom-project/LumiZoom/releases)
-- [Sumy kontrolne SHA-256](dist/SHA256SUMS.txt)
+- [Suma kontrolna SHA-256 dla RC5](https://github.com/lumizoom-project/LumiZoom/releases/download/v1.0.0-rc.5/SHA256SUMS.txt)
+- [Historia zmian](CHANGELOG.md)
 
-Windows może ostrzegać przed wczesnymi wydaniami bez publicznie zaufanego podpisu. Instalator tworzy lokalnie zaufany certyfikat wymagany przez Windows UIAccess, dzięki czemu kliknięcia myszy są poprawnie mapowane podczas powiększenia.
+RC5 to publiczna wersja kandydująca. Przed instalacją zamknij LumiZoom. Instalator wymaga uprawnień administratora i nie ma publicznie zaufanego podpisu wydawcy. Osobno pyta o zgodę na utworzenie lokalnego certyfikatu i dodanie jego części publicznej do zaufanych certyfikatów głównych komputera (UIAccess). Nie importuje certyfikatu z innego komputera. Nie wyłączaj zabezpieczeń Windows.
 
 ## Polityka podpisywania kodu
 
@@ -76,9 +79,9 @@ Można go zmienić w **Ustawienia → Główna**.
 
 ## Budowanie ze źródeł
 
-1. Zainstaluj .NET 8 SDK.
-2. Uruchom `dotnet publish LumiZoom.csproj -c Release -r win-x64 --self-contained true`.
-3. Aby zbudować instalator Windows, zainstaluj Inno Setup 6 i skompiluj `LumiZoom.iss`.
+1. Pobierz [kod źródłowy RC5](https://github.com/lumizoom-project/LumiZoom/tree/v1.0.0-rc.5) i zainstaluj .NET 8 SDK.
+2. W katalogu głównym repozytorium uruchom `dotnet publish LumiZoom.csproj -c Release -r win-x64 --self-contained true -o app-publish`.
+3. Skompiluj `LumiZoom.iss` za pomocą Inno Setup (do zbudowania RC5 użyto wersji 7.1.1).
 
 ## Prywatność
 
