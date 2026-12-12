@@ -124,6 +124,29 @@ jobs:
             $kit = "C:\Program Files (x86)\Windows Kits\10\App Certification Kit\appcert.exe"
             if (Test-Path -LiteralPath $kit) {
               Write-Host "WACK version available on runner: $((Get-Item -LiteralPath $kit).VersionInfo.FileVersion)"
+              if ($running.Path -eq (Join-Path $p.InstallLocation 'LumiZoom.exe')) {
+                Stop-Process -Id $running.Id -ErrorAction Stop
+              }
+              $report = Join-Path $work 'wack.xml'
+              & $kit reset
+              if ($LASTEXITCODE -ne 0) { throw "WACK reset failed: $LASTEXITCODE" }
+              $wackTest = Start-Process -FilePath $kit -ArgumentList @('test','-packagefullname',$p.PackageFullName,'-reportoutputpath',('"' + $report + '"')) -WindowStyle Hidden -PassThru
+              if (-not $wackTest.WaitForExit(300000)) {
+                Write-Host 'WACK did not complete within 5 minutes on this runner.'
+                Stop-Process -Id $wackTest.Id -ErrorAction SilentlyContinue
+                throw 'WACK timed out'
+              }
+              Write-Host "WACK exit code: $($wackTest.ExitCode)"
+              if (-not (Test-Path -LiteralPath $report)) { throw 'WACK did not generate an XML report' }
+              [xml]$result = Get-Content -LiteralPath $report -Raw
+              $result.SelectNodes('//*[local-name() = "TEST" or local-name() = "TESTCASE" or local-name() = "TESTSUITE"]') | Select-Object -First 100 | ForEach-Object {
+                Write-Host ('WACK result: ' + (($_.Attributes | ForEach-Object { "$($_.Name)=$($_.Value)" }) -join '; '))
+              }
+              $result.SelectNodes('//*[local-name() = "ERROR" or local-name() = "WARNING"]') | Select-Object -First 35 | ForEach-Object {
+                $detail = ($_.InnerText -replace '\\s+', ' ').Trim()
+                if ($detail) { Write-Host ("WACK detail: " + $detail.Substring(0,[Math]::Min(400,$detail.Length))) }
+              }
+              if ($wackTest.ExitCode -ne 0) { throw 'WACK reported failure; see the report results above' }
             } else {
               Write-Host 'WACK unavailable on this runner. Run full certification preflight on Windows 11.'
             }
