@@ -92,7 +92,41 @@ jobs:
               }
               throw 'Packaged process not observed; this runner cannot confirm activation'
             }
-            Write-Host "Packaged process is running (PID $($running.Id)); no mouse or desktop magnification test was performed."
+            Start-Sleep -Seconds 6
+            $running.Refresh()
+            if ($running.HasExited) { throw 'Packaged process exited immediately after activation' }
+            Add-Type -TypeDefinition @'
+          using System;
+          using System.ComponentModel;
+          using System.Runtime.InteropServices;
+          public static class LumiZoomTokenCheck {
+            [DllImport("advapi32.dll", SetLastError=true)]
+            private static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
+            [DllImport("advapi32.dll", SetLastError=true)]
+            private static extern bool GetTokenInformation(IntPtr token, int informationClass, out int value, int bufferLength, out int returnLength);
+            [DllImport("kernel32.dll")]
+            private static extern bool CloseHandle(IntPtr handle);
+            public static int ReadUiAccess(IntPtr process) {
+              IntPtr token;
+              if (!OpenProcessToken(process, 8, out token)) throw new Win32Exception(Marshal.GetLastWin32Error());
+              try {
+                int value, size;
+                if (!GetTokenInformation(token, 26, out value, 4, out size)) throw new Win32Exception(Marshal.GetLastWin32Error());
+                return value;
+              } finally { CloseHandle(token); }
+            }
+          }
+          '@
+            $ui = [LumiZoomTokenCheck]::ReadUiAccess($running.Handle)
+            Write-Host "Verified packaged process PID $($running.Id); OS token UIAccess = $ui."
+            if ($ui -ne 1) { throw 'Process started without effective UIAccess' }
+            Write-Host 'No mouse or desktop magnification test was performed.'
+            $kit = "C:\Program Files (x86)\Windows Kits\10\App Certification Kit\appcert.exe"
+            if (Test-Path -LiteralPath $kit) {
+              Write-Host "WACK version available on runner: $((Get-Item -LiteralPath $kit).VersionInfo.FileVersion)"
+            } else {
+              Write-Host 'WACK unavailable on this runner. Run full certification preflight on Windows 11.'
+            }
           } finally {
             if ($p) { Remove-AppxPackage -Package $p.PackageFullName -ErrorAction Continue }
             if ($testCert) {
