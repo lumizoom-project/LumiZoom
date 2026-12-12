@@ -1,0 +1,164 @@
+name: LumiZoom RC5 package-signature-only activation test
+on:
+  push:
+    branches:
+      - test/rc5-msix-smoke
+    paths:
+      - .github/workflows/rc5-msix-package-signature.yml
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - name: Check out released RC5
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 53c0d7765b31fb5bbf53da8b1e5b0c2a740aa7e8
+          persist-credentials: false
+      - name: Build, locally sign and exercise app activation
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $work = Join-Path $env:RUNNER_TEMP 'lumizoom-msix-rc5'
+          $stage = Join-Path $work 'package'
+          New-Item -ItemType Directory -Force "$stage\Assets" | Out-Null
+          $build = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+          Write-Host "OS: $($build.ProductName), build $($build.CurrentBuild)"
+          dotnet publish LumiZoom.csproj -c Release -r win-x64 --self-contained true -o "$work\app"
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+          Copy-Item -LiteralPath "$work\app\LumiZoom.exe" -Destination $stage
+          $src = 'https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.buildtools/10.0.28000.3231/microsoft.windows.sdk.buildtools.10.0.28000.3231.nupkg'
+          Invoke-WebRequest -Uri $src -OutFile "$work\sdk.nupkg"
+          dotnet nuget verify "$work\sdk.nupkg"
+          if ($LASTEXITCODE -ne 0) { throw 'SDK signature verification failed' }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [IO.Compression.ZipFile]::ExtractToDirectory("$work\sdk.nupkg", "$work\sdk")
+          $sdk = "$work\sdk\bin\10.0.28000.0\x64"
+          Add-Type -AssemblyName System.Drawing
+          $master = [Drawing.Image]::FromFile((Resolve-Path 'LumiZoom-icon-master.png').Path)
+          try {
+            foreach ($asset in @(@('StoreLogo.png',50),@('Square150x150Logo.png',150),@('Square44x44Logo.png',44))) {
+              $dim = [int]$asset[1]
+              $bitmap = [Drawing.Bitmap]::new($dim,$dim)
+              try {
+                $g = [Drawing.Graphics]::FromImage($bitmap)
+                try { $g.InterpolationMode = 'HighQualityBicubic'; $g.DrawImage($master,0,0,$dim,$dim) }
+                finally { $g.Dispose() }
+                $bitmap.Save("$stage\Assets\$($asset[0])",[Drawing.Imaging.ImageFormat]::Png)
+              } finally { $bitmap.Dispose() }
+            }
+          } finally { $master.Dispose() }
+          @'
+          <?xml version="1.0" encoding="utf-8"?>
+          <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10" xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10" xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities" IgnorableNamespaces="uap rescap">
+            <Identity Name="LumiZoom.RC5.PackageOnlyTest" Publisher="CN=LumiZoom RC5 CI Test" Version="1.0.3.0" ProcessorArchitecture="x64"/>
+            <Properties><DisplayName>LumiZoom RC5 CI Test</DisplayName><PublisherDisplayName>LumiZoom CI</PublisherDisplayName><Description>Ephemeral UIAccess activation test</Description><Logo>Assets\StoreLogo.png</Logo></Properties>
+            <Dependencies><TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0"/></Dependencies>
+            <Resources><Resource Language="en-US"/></Resources>
+            <Applications><Application Id="LumiZoom" Executable="LumiZoom.exe" EntryPoint="Windows.FullTrustApplication"><uap:VisualElements DisplayName="LumiZoom RC5 CI Test" Description="Assistive screen magnifier" BackgroundColor="#0B1B33" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png"/></Application></Applications>
+            <Capabilities><rescap:Capability Name="runFullTrust"/><rescap:Capability Name="uiAccess"/></Capabilities>
+          </Package>
+          '@ | Set-Content -LiteralPath "$stage\AppxManifest.xml" -Encoding utf8
+          $testCert = $null
+          $p = $null
+          try {
+            $testCert = New-SelfSignedCertificate -Subject 'CN=LumiZoom RC5 CI Test' -Type CodeSigningCert -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddDays(2) -KeyExportPolicy NonExportable
+            Export-Certificate -Cert $testCert -FilePath "$work\ci.cer" | Out-Null
+            Import-Certificate -FilePath "$work\ci.cer" -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+            Import-Certificate -FilePath "$work\ci.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+            $sig = Get-AuthenticodeSignature -LiteralPath "$stage\LumiZoom.exe"
+            if ($sig.Status -ne 'NotSigned') { throw "Expected unsigned PE; received $($sig.Status)" }
+            Write-Host 'Comparison variant: the MSIX will be signed, its inner EXE remains unsigned.'
+            & "$sdk\makeappx.exe" pack /d $stage /p "$work\test.msix"
+            if ($LASTEXITCODE -ne 0) { throw 'Test package validation failed' }
+            & "$sdk\signtool.exe" sign /fd SHA256 /s My /sha1 $testCert.Thumbprint "$work\test.msix"
+            if ($LASTEXITCODE -ne 0) { throw 'Test package sign failed' }
+            Add-AppxPackage -Path "$work\test.msix" -ErrorAction Stop
+            $p = Get-AppxPackage -Name 'LumiZoom.RC5.CITest'
+            if (-not $p) { throw 'Test package not registered' }
+            Write-Host "Installed test package: $($p.PackageFullName)"
+            $aumid = "$($p.PackageFamilyName)!LumiZoom"
+            Start-Process -FilePath explorer.exe -ArgumentList "shell:AppsFolder\$aumid" -WindowStyle Hidden
+            $running = $null
+            for ($n=0; $n -lt 12; $n++) {
+              Start-Sleep -Seconds 2
+              $running = Get-Process -Name LumiZoom -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq (Join-Path $p.InstallLocation 'LumiZoom.exe') } | Select-Object -First 1
+              if ($running) { break }
+            }
+            if (-not $running) {
+              foreach ($log in 'Microsoft-Windows-AppModel-Runtime/Admin','Microsoft-Windows-TWinUI/Operational') {
+                Get-WinEvent -FilterHashtable @{ LogName=$log; StartTime=(Get-Date).AddMinutes(-3) } -ErrorAction SilentlyContinue | Where-Object Message -Match 'LumiZoom' | Select-Object -First 6 Id,Message | Format-List
+              }
+              throw 'Packaged process not observed; this runner cannot confirm activation'
+            }
+            Start-Sleep -Seconds 6
+            $running.Refresh()
+            if ($running.HasExited) { throw 'Packaged process exited immediately after activation' }
+            Add-Type -TypeDefinition @'
+          using System;
+          using System.ComponentModel;
+          using System.Runtime.InteropServices;
+          public static class LumiZoomTokenCheck {
+            [DllImport("advapi32.dll", SetLastError=true)]
+            private static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
+            [DllImport("advapi32.dll", SetLastError=true)]
+            private static extern bool GetTokenInformation(IntPtr token, int informationClass, out int value, int bufferLength, out int returnLength);
+            [DllImport("kernel32.dll")]
+            private static extern bool CloseHandle(IntPtr handle);
+            public static int ReadUiAccess(IntPtr process) {
+              IntPtr token;
+              if (!OpenProcessToken(process, 8, out token)) throw new Win32Exception(Marshal.GetLastWin32Error());
+              try {
+                int value, size;
+                if (!GetTokenInformation(token, 26, out value, 4, out size)) throw new Win32Exception(Marshal.GetLastWin32Error());
+                return value;
+              } finally { CloseHandle(token); }
+            }
+          }
+          '@
+            $ui = [LumiZoomTokenCheck]::ReadUiAccess($running.Handle)
+            Write-Host "Verified packaged process PID $($running.Id); OS token UIAccess = $ui."
+            if ($ui -ne 1) { throw 'Process started without effective UIAccess' }
+            Write-Host 'No mouse or desktop magnification test was performed.'
+            $kit = "C:\Program Files (x86)\Windows Kits\10\App Certification Kit\appcert.exe"
+            if (Test-Path -LiteralPath $kit) {
+              Write-Host "WACK version available on runner: $((Get-Item -LiteralPath $kit).VersionInfo.FileVersion)"
+              <# WACK is tracked on the separately signed comparison run.
+              if ($running.Path -eq (Join-Path $p.InstallLocation 'LumiZoom.exe')) {
+                Stop-Process -Id $running.Id -ErrorAction Stop
+              }
+              $report = Join-Path $work 'wack.xml'
+              & $kit reset
+              if ($LASTEXITCODE -ne 0) { throw "WACK reset failed: $LASTEXITCODE" }
+              $wackTest = Start-Process -FilePath $kit -ArgumentList @('test','-packagefullname',$p.PackageFullName,'-reportoutputpath',('"' + $report + '"')) -WindowStyle Hidden -PassThru
+              if (-not $wackTest.WaitForExit(300000)) {
+                Write-Host 'WACK did not complete within 5 minutes on this runner.'
+                Stop-Process -Id $wackTest.Id -ErrorAction SilentlyContinue
+                throw 'WACK timed out'
+              }
+              Write-Host "WACK exit code: $($wackTest.ExitCode)"
+              if (-not (Test-Path -LiteralPath $report)) { throw 'WACK did not generate an XML report' }
+              [xml]$result = Get-Content -LiteralPath $report -Raw
+              $result.SelectNodes('//*[local-name() = "TEST" or local-name() = "TESTCASE" or local-name() = "TESTSUITE"]') | Select-Object -First 100 | ForEach-Object {
+                Write-Host ('WACK result: ' + (($_.Attributes | ForEach-Object { "$($_.Name)=$($_.Value)" }) -join '; '))
+              }
+              $result.SelectNodes('//*[local-name() = "ERROR" or local-name() = "WARNING"]') | Select-Object -First 35 | ForEach-Object {
+                $detail = ($_.InnerText -replace '\\s+', ' ').Trim()
+                if ($detail) { Write-Host ("WACK detail: " + $detail.Substring(0,[Math]::Min(400,$detail.Length))) }
+              }
+              if ($wackTest.ExitCode -ne 0) { throw 'WACK reported failure; see the report results above' }
+              #>
+            } else {
+              Write-Host 'WACK unavailable on this runner. Run full certification preflight on Windows 11.'
+            }
+          } finally {
+            if ($p) { Remove-AppxPackage -Package $p.PackageFullName -ErrorAction Continue }
+            if ($testCert) {
+              foreach ($store in 'Cert:\LocalMachine\TrustedPeople','Cert:\LocalMachine\Root','Cert:\CurrentUser\My') {
+                $cp = Join-Path $store $testCert.Thumbprint
+                if (Test-Path -LiteralPath $cp) { Remove-Item -LiteralPath $cp -ErrorAction Continue }
+              }
+            }
+          }
