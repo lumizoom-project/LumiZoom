@@ -20,6 +20,8 @@ Some screen-zoom tools are built mainly for presentations. During everyday use, 
 - configurable tracking speed and animation duration;
 - optional coloured cursor highlight with adjustable colour and opacity;
 - configurable global keyboard shortcut;
+- optional zoom-in and zoom-out shortcuts that combine keyboard modifiers with the mouse wheel or mouse buttons while magnification is active;
+- named zoom profiles, shown at the top of the right-click tray menu;
 - light, dark and system themes;
 - three interface font sizes;
 - multilingual interface;
@@ -29,7 +31,7 @@ Some screen-zoom tools are built mainly for presentations. During everyday use, 
 
 ## Screenshots
 
-The screenshots show the English settings window; they focus on the app itself, not the full desktop.
+These screenshots show an earlier English settings layout. RC5 reorganises the settings and adds optional mouse zoom shortcuts.
 
 <p align="center">
   <img src="store-listing/en-US/1366px/01-main.png" alt="Main magnification settings" width="48%">
@@ -45,15 +47,16 @@ The screenshots show the English settings window; they focus on the app itself, 
 
 ## Download
 
-### [Download the latest LumiZoom release for Windows 10/11 (64-bit)](https://github.com/lumizoom-project/LumiZoom/releases/latest)
+### [LumiZoom 1.0 RC5 for Windows 10/11 (64-bit)](https://github.com/lumizoom-project/LumiZoom/releases/tag/v1.0.0-rc.5)
 
 The recommended installer is self-contained and does not require .NET to be installed separately.
 
-- [Download Windows installer (RC2, 64-bit)](https://github.com/lumizoom-project/LumiZoom/releases/download/v1.0.0-rc.2/LumiZoom-1.0-RC2-Setup.exe)
+- [Download the RC5 installer (Windows x64)](https://github.com/lumizoom-project/LumiZoom/releases/download/v1.0.0-rc.5/LumiZoom-1.0-RC5-x64.exe)
 - [All releases and older versions](https://github.com/lumizoom-project/LumiZoom/releases)
-- [SHA-256 checksums](dist/SHA256SUMS.txt)
+- [RC5 SHA-256 checksum](https://github.com/lumizoom-project/LumiZoom/releases/download/v1.0.0-rc.5/SHA256SUMS.txt)
+- [Changelog](CHANGELOG.md)
 
-Windows may display a warning for early unsigned/publicly untrusted releases. The installer creates a local trusted certificate required by Windows UIAccess so mouse clicks remain correctly mapped while zoomed.
+RC5 is a public release candidate. Close LumiZoom before installing. The installer requires administrator approval and has no publicly trusted publisher signature. It asks separately before creating a local certificate and adding its public part to the computer-wide Windows trusted root store for UIAccess. It does not import a certificate from another computer. Keep Windows security protections enabled.
 
 ## Code signing policy
 
@@ -76,9 +79,9 @@ You can change it in **Settings → Main**.
 
 ## Building
 
-1. Install the .NET 8 SDK.
-2. Run `dotnet publish LumiZoom.csproj -c Release -r win-x64 --self-contained true`.
-3. To build the Windows installer, install Inno Setup 6 and compile `LumiZoom.iss`.
+1. Check out [the RC5 source](https://github.com/lumizoom-project/LumiZoom/tree/v1.0.0-rc.5) and install the .NET 8 SDK.
+2. Run `dotnet publish LumiZoom.csproj -c Release -r win-x64 --self-contained true -o app-publish` from the repository root.
+3. Compile `LumiZoom.iss` with Inno Setup (7.1.1 was used to build RC5).
 
 ## Privacy
 
