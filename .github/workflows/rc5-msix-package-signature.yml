@@ -76,7 +76,11 @@ jobs:
             & "$sdk\signtool.exe" sign /fd SHA256 /s My /sha1 $testCert.Thumbprint "$work\test.msix"
             if ($LASTEXITCODE -ne 0) { throw 'Test package sign failed' }
             Add-AppxPackage -Path "$work\test.msix" -ErrorAction Stop
-            $p = Get-AppxPackage -Name 'LumiZoom.RC5.CITest'
+            for ($n=0; $n -lt 6; $n++) {
+              $p = Get-AppxPackage -Name 'LumiZoom.RC5.PackageOnlyTest'
+              if ($p) { break }
+              Start-Sleep -Seconds 2
+            }
             if (-not $p) { throw 'Test package not registered' }
             Write-Host "Installed test package: $($p.PackageFullName)"
             $aumid = "$($p.PackageFamilyName)!LumiZoom"
