@@ -32,13 +32,13 @@ sealed partial class TrayContext
             }
             if (!ownsZoom && current != 1f)
             {
-                ReportProblem(TestText("Wyłącz najpierw inne powiększenie ekranu.", "Turn off the other screen magnifier first."));
+                ReportProblem(L("Wyłącz najpierw inne powiększenie ekranu."));
                 return;
             }
             if (!escapeReady) escapeReady = Native.RegisterHotKey(window.Handle, EscapeId, NoRepeat, 0x1B);
             if (!escapeReady)
             {
-                ReportProblem(TestText("Esc jest zajęty. Test wstrzymany.", "Esc is in use. Zoom was not started."));
+                ReportProblem(L("Esc jest zajęty. Nie włączono lupy."));
                 return;
             }
         }
@@ -47,7 +47,7 @@ sealed partial class TrayContext
         toLevel = enabled ? zoom / 100f : 1f;
         animationStart = DateTime.UtcNow;
         animating = true;
-        RefreshTestPanel();
+        UpdateTray();
         timer.Start();
         Tick();
     }
@@ -63,14 +63,14 @@ sealed partial class TrayContext
             {
                 animating = false;
                 if (!enabled) { ResetZoom(); return; }
-                RefreshTestPanel();
+                UpdateTray();
             }
         }
 
         int width = Native.GetSystemMetrics(VirtualWidth), height = Native.GetSystemMetrics(VirtualHeight);
         if (width < 1 || height < 1 || !Native.GetCursorPos(out var p))
         {
-            ResetZoom(TestText("Utracono pozycję kursora.", "Pointer position unavailable."));
+            ResetZoom(L("Utracono pozycję kursora."));
             return;
         }
 
@@ -81,7 +81,7 @@ sealed partial class TrayContext
         {
             if (!Native.MagSetFullscreenTransform(level, x, y))
             {
-                ResetZoom(TestText("Windows odrzucił zmianę powiększenia.", "Windows rejected the zoom change."));
+                ResetZoom(L("Windows odrzucił zmianę powiększenia."));
                 return;
             }
             ownsZoom = level != 1f;
@@ -105,7 +105,7 @@ sealed partial class TrayContext
         if (ownsZoom && !Native.MagSetFullscreenTransform(1, 0, 0))
         {
             // Keep Esc registered for another attempt.
-            ReportProblem(TestText("Nie udało się wrócić do 100%. Naciśnij Esc ponownie.", "Could not restore 100%. Press Esc again."));
+            ReportProblem(L("Nie udało się wrócić do 100%. Naciśnij Esc ponownie."));
             return;
         }
         ownsZoom = false;
@@ -115,7 +115,7 @@ sealed partial class TrayContext
         escapeReady = false;
         if (!exiting)
         {
-            RefreshTestPanel();
+            UpdateTray();
             if (message != null) ReportProblem(message);
         }
     }
@@ -124,16 +124,23 @@ sealed partial class TrayContext
     {
         if (exiting) return;
         exiting = true;
+        optionsForm?.Close();
+        ExitThread();
+    }
+
+    internal void Shutdown()
+    {
+        exiting = true;
+        Application.Idle -= OnFirstIdle;
         ResetZoom();
         mouseShortcuts.Dispose();
         if (magnificationInitialized) Native.MagUninitialize();
         if (hotkeyReady) Native.UnregisterHotKey(window.Handle, ID);
         tray.Visible = false;
         tray.Dispose();
+        trayMenu.Dispose();
         halo.Dispose();
         window.Dispose();
         timer.Dispose();
-        if (!testPanel.IsDisposed && !testPanel.Disposing) testPanel.Dispose();
-        ExitThread();
     }
 }
