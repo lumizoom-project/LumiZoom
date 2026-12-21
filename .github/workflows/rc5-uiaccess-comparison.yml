@@ -19,9 +19,8 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Select RC5 SDK if available
+      - name: Select the SDK used to publish RC5
         uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
-        continue-on-error: true
         with:
           dotnet-version: '11.0.100-rc.1.26425.128'
       - name: Exercise packaged activation in a disposable Windows session
@@ -37,10 +36,8 @@ jobs:
           $principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
           Write-Host "OS: $($build.ProductName) $($build.CurrentBuild).$($build.UBR). Admin token: $($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))"
           $version = '11.0.100-rc.1.26425.128'
-          if (dotnet --list-sdks | Where-Object { $_.StartsWith("$version ") }) {
-            @{ sdk=@{ version=$version; rollForward='disable' } } | ConvertTo-Json | Set-Content global.json
-          }
-          dotnet --version
+          @{ sdk=@{ version=$version; rollForward='disable' } } | ConvertTo-Json | Set-Content global.json
+          if ((dotnet --version) -ne $version) { throw 'Unexpected SDK selection' }
           dotnet publish LumiZoom.csproj -c Release -r win-x64 --self-contained true -p:SourceRevisionId=53c0d7765b31fb5bbf53da8b1e5b0c2a740aa7e8 -o "$work\app"
           if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
           Copy-Item -LiteralPath "$work\app\LumiZoom.exe" -Destination $stage
@@ -85,6 +82,7 @@ jobs:
             Import-Certificate -FilePath "$work\ci.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
             $inputHash = (Get-FileHash "$stage\LumiZoom.exe").Hash
             Write-Host "Pre-sign EXE SHA256 $inputHash"
+            if ($inputHash -ne '608465421182E666AB78D87E603532BC1D90A60087C64A1CFFB44A52FA58D9DE') { throw 'Unexpected RC5 binary' }
             $packArgs = @{ Stage=$stage; OutputPath="$work\test.msix"; MakeAppxPath="$sdk\makeappx.exe" }
             if ($env:VARIANT -eq 'control') {
               # The release packer must reject this input. Only the CI control bypasses it.
@@ -112,34 +110,58 @@ jobs:
             Write-Host "Installed EXE trust: $((Get-AuthenticodeSignature $exe).Status)"
             if (Get-Process LumiZoom -ErrorAction SilentlyContinue) { throw 'Preexisting LumiZoom instance' }
             $start = Get-Date
-            $trace = $false
-            try {
-              Register-CimIndicationEvent -Query "SELECT * FROM Win32_ProcessStartTrace WHERE ProcessName='LumiZoom.exe'" -SourceIdentifier LZStart | Out-Null
-              $trace = $true
-            } catch { Write-Warning 'Process trace unavailable' }
+            foreach ($kind in 'Start','Stop') {
+              Register-CimIndicationEvent -Query "SELECT * FROM Win32_Process$($kind)Trace WHERE ProcessName='LumiZoom.exe'" -SourceIdentifier "LZ$kind" | Out-Null
+            }
             Start-Process -FilePath explorer.exe -ArgumentList "shell:AppsFolder\$aumid" -WindowStyle Hidden
             Start-Sleep -Seconds 30
             $running = Get-Process -Name LumiZoom -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } | Select-Object -First 1
-            if ($trace) {
-              $starts = @(Get-Event -SourceIdentifier LZStart -ErrorAction SilentlyContinue)
-              Write-Host "LumiZoom process start events: $($starts.Count)"
-              Unregister-Event -SourceIdentifier LZStart
+            $starts = @(Get-Event -SourceIdentifier LZStart -ErrorAction SilentlyContinue)
+            $stops = @(Get-Event -SourceIdentifier LZStop -ErrorAction SilentlyContinue)
+            $seen = @{}
+            foreach ($e in $starts) {
+              $data = $e.SourceEventArgs.NewEvent
+              $seen[$data.ProcessID] = [long]$data.TIME_CREATED
+              Write-Host "Process start PID $($data.ProcessID) parent $($data.ParentProcessID) session $($data.SessionID)"
             }
+            foreach ($e in $stops) {
+              $data = $e.SourceEventArgs.NewEvent
+              $age = 'unknown'
+              if ($seen.ContainsKey($data.ProcessID)) {
+                $age = [math]::Round(([long]$data.TIME_CREATED - $seen[$data.ProcessID]) / 10000.0, 3)
+              }
+              Write-Host ('Process stop PID {0} status 0x{1:X8} durationMs {2}' -f $data.ProcessID,$data.ExitStatus,$age)
+            }
+            Write-Host "Starts $($starts.Count) stops $($stops.Count) running after 30s $([bool]$running)"
+            Unregister-Event -SourceIdentifier LZStart
+            Unregister-Event -SourceIdentifier LZStop
             $blocked = $false
+            $activated = $false
+            $crash = $false
             foreach ($log in 'Microsoft-Windows-AppModel-Runtime/Admin','Microsoft-Windows-TWinUI/Operational','Application','Microsoft-Windows-CodeIntegrity/Operational') {
-              $events = @(Get-WinEvent -FilterHashtable @{LogName=$log; StartTime=$start} -ErrorAction SilentlyContinue | Where-Object { $_.ToXml() -match 'LumiZoom' })
+              try {
+                $events = @(Get-WinEvent -FilterHashtable @{LogName=$log; StartTime=$start} -ErrorAction Stop | Where-Object { $_.ToXml() -match 'LumiZoom' })
+              } catch {
+                if ($_.FullyQualifiedErrorId -notlike 'NoMatchingEventsFound*') { throw }
+                $events = @()
+              }
               Write-Host "$log matching events: $($events.Count)"
               foreach ($event in $events) {
                 Write-Host "$log $($event.Id) $($event.Message)"
-                if ($event.Id -eq 205 -and $event.Message -match '0x8007202B') { $blocked = $true }
+                if ($log -eq 'Microsoft-Windows-AppModel-Runtime/Admin') {
+                  if ($event.Id -eq 205 -and $event.Message -match '0x8007202B') { $blocked = $true }
+                  if ($event.Id -eq 201) { $activated = $true }
+                }
+                if ($log -eq 'Application' -and $event.Id -in 1000,1001,1026) { $crash = $true }
               }
             }
             if ($env:VARIANT -eq 'control') {
-              if ($running -or !$blocked -or ($trace -and $starts.Count)) { throw 'Control failed to reproduce the expected activation block' }
-              Write-Host 'Control: UIAccess launch blocked before observation of a process.'
+              # Windows may create transient processes while retrying UIAccess activation.
+              if ($running -or !$blocked -or $activated -or $crash) { throw 'Unexpected control activation result' }
+              Write-Host 'Control: UIAccess activation failed with event 205. No surviving app.'
               return
             }
-            if (!$running -or $running.HasExited) { throw 'Signed process is absent after 30 seconds' }
+            if (!$running -or $running.HasExited -or !$activated -or $blocked -or $crash) { throw 'Expected a successful activation with a surviving process' }
             Add-Type -TypeDefinition @'
           using System;
           using System.ComponentModel;
