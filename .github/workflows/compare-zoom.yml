@@ -1,0 +1,45 @@
+name: Compare RC5 and RC6 zoom resource use
+on:
+  push:
+    branches: [test/perf-rc5-rc6]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: windows-2025
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: RC5
+          ref: 53c0d7765b31fb5bbf53da8b1e5b0c2a740aa7e8
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: RC6
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          dotnet-version: '11.0.100-rc.1.26425.128'
+      - name: Publish both x64 binaries and check their resource use on one desktop
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Hosted runner required' }
+          $work = Join-Path $env:RUNNER_TEMP 'lumizoom-bench'
+          New-Item -ItemType Directory -Force $work | Out-Null
+          $version = '11.0.100-rc.1.26425.128'
+          @{ sdk=@{ version=$version; rollForward='disable' } } | ConvertTo-Json | Set-Content global.json
+          if ((dotnet --version) -ne $version) { throw 'Unexpected SDK selection' }
+          dotnet publish RC5/LumiZoom.csproj -c Release -r win-x64 --self-contained true -p:SourceRevisionId=53c0d7765b31fb5bbf53da8b1e5b0c2a740aa7e8 -o "$work/RC5"
+          if ($LASTEXITCODE) { throw 'RC5 build failed' }
+          dotnet publish RC6/LumiZoom.csproj -c Release -r win-x64 --self-contained true -p:SourceRevisionId=1a402198ac167c90a855d21e3e39c628b639baff -o "$work/RC6"
+          if ($LASTEXITCODE) { throw 'RC6 build failed' }
+          $src = 'https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.buildtools/10.0.28000.3231/microsoft.windows.sdk.buildtools.10.0.28000.3231.nupkg'
+          Invoke-WebRequest -Uri $src -OutFile "$work\sdk.nupkg"
+          dotnet nuget verify "$work\sdk.nupkg"
+          if ($LASTEXITCODE -ne 0) { throw 'SDK signature verification failed' }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [IO.Compression.ZipFile]::ExtractToDirectory("$work\sdk.nupkg", "$work\sdk")
+          $sdk = "$work\sdk\bin\10.0.28000.0\x64"
+          & ./RC6/.github/bench/Measure-Zoom.ps1 -Sdk $sdk -Work $work
