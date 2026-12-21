@@ -8,7 +8,7 @@ namespace LumiZoom
 {
  sealed partial class TrayContext
  {
-  const string ProfileSettingsPath = @"Software\TrayLiveZoom\ZoomProfiles";
+  const string ProfileSettingsPath = SettingsPath + @"\ZoomProfiles";
 
 
 
@@ -160,7 +160,7 @@ namespace LumiZoom
    if (!percent.HasValue) return;
    try
    {
-    using var key = Registry.CurrentUser.CreateSubKey(@"Software\TrayLiveZoom");
+    using var key = Registry.CurrentUser.CreateSubKey(SettingsPath);
     key.SetValue("ZoomPercent", percent.Value, RegistryValueKind.DWord);
    }
    catch (Exception ex) when (IsProfileStorageError(ex))
