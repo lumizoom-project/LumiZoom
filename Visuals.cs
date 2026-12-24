@@ -98,6 +98,7 @@ internal sealed class ActionButton : Button
     internal bool Selected;
     internal readonly string Kind, Symbol;
     internal int Index;
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     internal Color Swatch { get; set; }
     bool hover, down;
     internal ActionButton(string caption, string kind = "", string symbol = "")
