@@ -27,7 +27,7 @@ namespace LumiZoom
      var entry = new ToolStripMenuItem(name.Replace("&", "&&") + $" — {percent}%", null, delegate { UseZoomProfile(name); })
      {
       Enabled = optionsForm == null || optionsForm.IsDisposed,
-      BackColor = trayMenu.BackColor, ForeColor = trayMenu.ForeColor
+      Tag="bookmark",Padding=new Padding(5,7,10,7),BackColor = trayMenu.BackColor, ForeColor = trayMenu.ForeColor
      };
      trayMenu.Items.Insert(entries.Count,entry);
      entries.Add(entry);
@@ -54,9 +54,9 @@ namespace LumiZoom
 
   (Button Save, ComboBox Choice, Button Delete) CreateProfileControls(Form owner, NumericUpDown magnification)
   {
-   var save = new Button { AutoSize = true, Text = "Zapisz profil…" };
+   var save = new ActionButton("Zapisz profil…","","bookmark");
    var choice = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
-   var delete = new Button { AutoSize = true, Text = "Usuń profil" };
+   var delete = new ActionButton("Usuń profil");
    string[] names = Array.Empty<string>();
    void RefreshChoices()
    {

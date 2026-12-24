@@ -23,8 +23,8 @@ static class Program
                 if (MessageWindow.RequestSettings()) return;
                 StartupLog.Record("other-version-running");
                 MessageBox.Show(Localizer.DefaultLanguage() == 1
-                    ? "LumiZoom już działa. Zamknij poprzednią wersję z zasobnika przed próbą RC6 Test 2."
-                    : "LumiZoom is running. Exit the previous version from the tray before starting RC6 Test 2.",
+                    ? "LumiZoom już działa. Zamknij poprzednią wersję z zasobnika przed próbą RC6."
+                    : "LumiZoom is running. Exit the previous version from the tray before starting RC6.",
                     StartupLog.Version);
                 return;
             }
@@ -47,7 +47,7 @@ static class Program
 
 static class StartupLog
 {
-    internal const string Version = "LumiZoom RC6 Test 2";
+    internal const string Version = "LumiZoom";
     static readonly object Gate = new();
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
     static extern int GetCurrentPackageFamilyName(ref uint length, StringBuilder name);
@@ -59,8 +59,8 @@ static class StartupLog
         uint length = 256;
         var family = new StringBuilder((int)length);
         if (GetCurrentPackageFamilyName(ref length, family) == 0)
-            return Path.Combine(local, "Packages", family.ToString(), "LocalState", "RC6-Test2");
-        return Path.Combine(local, "LumiZoom", "RC6-Test2");
+            return Path.Combine(local, "Packages", family.ToString(), "LocalState", "RC6");
+        return Path.Combine(local, "LumiZoom", "RC6");
     }
 
     internal static bool FirstRun
@@ -110,7 +110,7 @@ static class StartupLog
 sealed class MessageWindow : NativeWindow, IDisposable
 {
     const int MouseStep = 0x8034, OpenSettings = 0x8035;
-    const string Caption = "LumiZoom.RC6.DailyTest.TrayWindow";
+    const string Caption = "LumiZoom.RC6.TrayWindow";
     public event Action<int>? HotkeyPressed;
     public event Action<int>? MouseZoom;
     public event Action? SettingsRequested;

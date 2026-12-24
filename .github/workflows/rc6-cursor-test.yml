@@ -1,7 +1,7 @@
-name: RC6 Test 2 first launch, tray and zoom
+name: RC6 first launch, tray and zoom
 on:
   push:
-    branches: [test/rc6-daily-test2]
+    branches: [test/rc6-refresh]
 permissions:
   contents: read
 jobs:
@@ -78,7 +78,7 @@ jobs:
             & "$sdk\signtool.exe" sign /fd SHA256 /s My /sha1 $testCert.Thumbprint "$work\test.msix"
             if ($LASTEXITCODE -ne 0) { throw 'Test package sign failed' }
             Add-AppxPackage -Path "$work\test.msix" -ErrorAction Stop
-            $p = Get-AppxPackage -Name 'LumiZoom.RC6.DailyTest'
+            $p = Get-AppxPackage -Name 'LumiZoom.RC6.Preview'
             if (-not $p) { throw 'Test package not registered' }
             Write-Host "Installed test package: $($p.PackageFullName)"
             $aumid = "$($p.PackageFamilyName)!LumiZoom"
@@ -158,21 +158,21 @@ jobs:
             $ui = [LumiZoomTokenCheck]::ReadUiAccess($running.Handle)
             Write-Host "Verified packaged process PID $($running.Id); OS token UIAccess = $ui."
             if ($ui -ne 0) { throw 'Unexpected UIAccess token' }
-            $packagedLog=Join-Path $env:LOCALAPPDATA "Packages\$($p.PackageFamilyName)\LocalState\RC6-Test2"
+            $packagedLog=Join-Path $env:LOCALAPPDATA "Packages\$($p.PackageFamilyName)\LocalState\RC6"
             & .\packaging\Test-Desktop.ps1 -App $running -ExpectedExe $exe -LogFolder $packagedLog -Aumid $aumid
             $portable=Join-Path $work 'app\LumiZoom.exe'
-            $portableLog=Join-Path $env:LOCALAPPDATA 'LumiZoom\RC6-Test2'
+            $portableLog=Join-Path $env:LOCALAPPDATA 'LumiZoom\RC6'
             $proc=Start-Process -FilePath $portable -PassThru
             Start-Sleep -Seconds 5
             & .\packaging\Test-Desktop.ps1 -App $proc -ExpectedExe $portable -LogFolder $portableLog
             # Deliberately malformed portable preference only in this ephemeral runner.
-            $settings='HKCU:\Software\LumiZoom.RC6.DailyTest'
+            $settings='HKCU:\Software\LumiZoom.RC6'
             if (!(Test-Path -LiteralPath $settings)) {throw 'Expected saved portable settings'}
             New-ItemProperty -LiteralPath $settings -Name 'ZoomPercent' -PropertyType String -Value 'not-a-number' -Force | Out-Null
             $check=Start-Process -FilePath $portable -PassThru
             Start-Sleep -Seconds 4
-            [Test2Desktop]::RequireTray($check.Id)
-            [Test2Desktop]::Stop($check.Id)
+            [RC6Desktop]::RequireTray($check.Id)
+            [RC6Desktop]::Stop($check.Id)
             if (!$check.WaitForExit(6000) -or $check.ExitCode -ne 0) {throw 'Recovery failed'}
             $logText=Get-Content (Join-Path $portableLog 'startup.log') -Raw
             if ($logText -notmatch 'settings-read-failed System.FormatException HRESULT=0x' -or $logText -match 'not-a-number') {throw 'Missing or unsafe diagnostics'}

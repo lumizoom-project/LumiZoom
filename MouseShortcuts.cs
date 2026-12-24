@@ -195,11 +195,11 @@ sealed partial class TrayContext
 
 internal sealed class MouseShortcutSettings
 {
- internal readonly CheckBox Enabled=new(){ Text="Zmieniaj powiększenie myszą",AutoSize=true };
+ internal readonly Switch Enabled=new("Zmieniaj powiększenie myszą");
  internal readonly Label Scope=new(){Text="Skróty myszy działają po włączeniu powiększenia.",AutoSize=true};
  internal const string Hint="Wybierz pole, przytrzymaj klawisz i użyj kółka lub przycisku myszy. Backspace usuwa skrót.";
  internal readonly Label InLabel=new(){ Text="Zwiększ zoom",AutoSize=true,Tag="mouseLabel" }, OutLabel=new(){ Text="Zmniejsz zoom",AutoSize=true,Tag="mouseLabel" };
- internal readonly Button InChoose=new(){Text="…",Tag="mouseChoose"}, OutChoose=new(){Text="…",Tag="mouseChoose"};
+ internal readonly ActionButton InChoose=new("…"), OutChoose=new("…");
  internal readonly TextBox InField=new(){ ReadOnly=true, ShortcutsEnabled=false,Tag="mouseBinding" }, OutField=new(){ ReadOnly=true, ShortcutsEnabled=false,Tag="mouseBinding" };
  internal MouseChord In, Out;
  internal void AddTo(Control c)
@@ -214,7 +214,7 @@ internal sealed class MouseShortcutSettings
 
 sealed partial class TrayContext
 {
- private MouseShortcutSettings MouseSettings(Form form, TabPage page)
+ private MouseShortcutSettings MouseSettings(Form form, Control page)
  {
   var ui=new MouseShortcutSettings{In=mouseIn,Out=mouseOut};
   ui.Enabled.Checked=mouseZoomEnabled;

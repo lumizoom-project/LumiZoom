@@ -10,14 +10,14 @@ $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or
     $App.ProcessName -ne 'LumiZoom' -or $App.Path -ne $ExpectedExe) { throw 'Wrong process or environment.' }
 
-if (-not ('Test2Desktop' -as [type])) {
+if (-not ('RC6Desktop' -as [type])) {
 Add-Type -TypeDefinition @'
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
-public static class Test2Desktop {
+public static class RC6Desktop {
     delegate bool Callback(IntPtr window,IntPtr data);
     [DllImport("user32.dll")] static extern bool EnumWindows(Callback callback,IntPtr data);
     [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent,Callback callback,IntPtr data);
@@ -41,8 +41,8 @@ public static class Test2Desktop {
             var caption=new StringBuilder(160);
             GetWindowText(w,caption,160);
             var title=caption.ToString();
-            if(settings ? IsWindowVisible(w) && title.StartsWith("LumiZoom") && title.EndsWith("RC6 Test 2")
-                        : title=="LumiZoom.RC6.DailyTest.TrayWindow"){
+            if(settings ? IsWindowVisible(w) && title.StartsWith("LumiZoom") && title.Contains(" — ")
+                        : title=="LumiZoom.RC6.TrayWindow"){
                 found=w;return false;
             }
             return true;
@@ -56,7 +56,7 @@ public static class Test2Desktop {
     public static void InspectSettings(int id,bool save) {
         IntPtr form=IntPtr.Zero;
         for(int i=0;i<60 && form==IntPtr.Zero;i++){ Thread.Sleep(150); form=Find(id,true); }
-        if(form==IntPtr.Zero)throw new Exception("No visible Test 2 settings");
+        if(form==IntPtr.Zero)throw new Exception("No visible RC6 settings");
         Thread.Sleep(450);
         IntPtr submit=IntPtr.Zero;
         bool hint=false;
@@ -102,7 +102,7 @@ public static class Test2Desktop {
 }
 '@
 }
-function Request-Test2Launch {
+function Request-RC6Launch {
     if ($Aumid) {
         Start-Process explorer.exe -ArgumentList "shell:AppsFolder\$Aumid" -WindowStyle Hidden
     } else {
@@ -110,13 +110,13 @@ function Request-Test2Launch {
     }
     Start-Sleep -Seconds 4
 }
-function Stop-Test2([Diagnostics.Process]$Target) {
-    [Test2Desktop]::Stop($Target.Id)
+function Stop-RC6([Diagnostics.Process]$Target) {
+    [RC6Desktop]::Stop($Target.Id)
     if (!$Target.WaitForExit(7000) -or $Target.ExitCode -ne 0) { throw 'Unclean shutdown' }
-    [Test2Desktop]::Scale(1,-1,-1)
+    [RC6Desktop]::Scale(1,-1,-1)
 }
 $log=Join-Path $LogFolder 'startup.log'
-function Assert-Test2Log([int]$TargetId,[string]$Step) {
+function Assert-RC6Log([int]$TargetId,[string]$Step) {
     if (!(Test-Path -LiteralPath $log)) {throw "Missing log $log" }
     $lines=Get-Content -LiteralPath $log
     if (!($lines -match "pid=$TargetId $Step$") -or $lines -match 'fatal|marker-error|settings-write-failed') {
@@ -128,30 +128,30 @@ function Assert-Test2Log([int]$TargetId,[string]$Step) {
 
 [void]$App.Handle
 Write-Host "Testing first launch $($App.Id), package=$([bool]$Aumid)"
-[Test2Desktop]::Scale(1,-1,-1)
-[Test2Desktop]::InspectSettings($App.Id,$true)
-Assert-Test2Log $App.Id 'first-run'
-Assert-Test2Log $App.Id 'settings-visible'
-Assert-Test2Log $App.Id 'settings-closed'
-[Test2Desktop]::Zoom($App.Id,$false)
+[RC6Desktop]::Scale(1,-1,-1)
+[RC6Desktop]::InspectSettings($App.Id,$true)
+Assert-RC6Log $App.Id 'first-run'
+Assert-RC6Log $App.Id 'settings-visible'
+Assert-RC6Log $App.Id 'settings-closed'
+[RC6Desktop]::Zoom($App.Id,$false)
 foreach ($point in @(@(210,165),@(612,397),@(788,530))) {
-    [Test2Desktop]::Scale(2,$point[0],$point[1])
+    [RC6Desktop]::Scale(2,$point[0],$point[1])
 }
-[Test2Desktop]::Zoom($App.Id,$true)
-Stop-Test2 $App
-Assert-Test2Log $App.Id 'exit'
-Request-Test2Launch
+[RC6Desktop]::Zoom($App.Id,$true)
+Stop-RC6 $App
+Assert-RC6Log $App.Id 'exit'
+Request-RC6Launch
 $second=Get-Process LumiZoom | Where-Object Path -eq $ExpectedExe | Select-Object -First 1
 if (!$second -or $second.Id -eq $App.Id) {throw 'Expected a new process'}
 [void]$second.Handle
-[Test2Desktop]::RequireTray($second.Id)
-Assert-Test2Log $second.Id 'tray-ready'
-Request-Test2Launch
+[RC6Desktop]::RequireTray($second.Id)
+Assert-RC6Log $second.Id 'tray-ready'
+Request-RC6Launch
 $live=@(Get-Process LumiZoom)
 if ($live.Count -ne 1 -or $live[0].Id -ne $second.Id) { throw 'Duplicate or missing process' }
-[Test2Desktop]::InspectSettings($second.Id,$false)
-Assert-Test2Log $second.Id 'settings-visible'
-[Test2Desktop]::Zoom($second.Id,$false)
-Stop-Test2 $second
-Assert-Test2Log $second.Id 'exit'
-Write-Host "PASS Test 2: first settings, save, hotkey, cursor, Esc, tray restart, activation, X, 2x exit, restore. Package=$([bool]$Aumid)"
+[RC6Desktop]::InspectSettings($second.Id,$false)
+Assert-RC6Log $second.Id 'settings-visible'
+[RC6Desktop]::Zoom($second.Id,$false)
+Stop-RC6 $second
+Assert-RC6Log $second.Id 'exit'
+Write-Host "PASS RC6: first settings, save, hotkey, cursor, Esc, tray restart, activation, X, 2x exit, restore. Package=$([bool]$Aumid)"

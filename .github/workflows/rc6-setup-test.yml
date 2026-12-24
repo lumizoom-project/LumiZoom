@@ -1,7 +1,7 @@
-name: RC6 Test 2 per-user installer
+name: RC6 per-user installer
 on:
   push:
-    branches: [test/rc6-test2-installer]
+    branches: [test/rc6-refresh]
 permissions:
   contents: read
 jobs:
@@ -15,24 +15,24 @@ jobs:
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
         with:
           dotnet-version: '11.0.100-rc.1.26425.128'
-      - name: Rebuild Test 2 with the same SDK and source revision
+      - name: Rebuild RC6 with the same SDK and source revision
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
           if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') {throw 'Expected isolated runner'}
-          $work=Join-Path $env:RUNNER_TEMP 'test2-setup'
+          $work=Join-Path $env:RUNNER_TEMP 'rc6-setup'
           New-Item -ItemType Directory -Path $work | Out-Null
           $version = '11.0.100-rc.1.26425.128'
           @{ sdk=@{ version=$version; rollForward='disable' } } | ConvertTo-Json | Set-Content global.json
           if ((dotnet --version) -ne $version) { throw 'Unexpected SDK selection' }
-          dotnet publish LumiZoom.csproj -c Release -r win-x64 --self-contained true -p:SourceRevisionId=1fc02b36a8920b7f5b1e71c81c8d7e8501844092 -o "$work\app"
+          dotnet publish LumiZoom.csproj -c Release -r win-x64 --self-contained true -p:SourceRevisionId=$env:GITHUB_SHA -o "$work\app"
           if ($LASTEXITCODE) {throw 'Build failed'}
           Write-Host "Rebuilt app SHA256 $((Get-FileHash "$work\app\LumiZoom.exe").Hash)"
       - name: Build the per-user installer with Inno Setup 7.1.1 x64
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          $work=Join-Path $env:RUNNER_TEMP 'test2-setup'
+          $work=Join-Path $env:RUNNER_TEMP 'rc6-setup'
           $bootstrap=Join-Path $work 'inno-x64.exe'
           Invoke-WebRequest -Uri 'https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe' -OutFile $bootstrap
           $sig=Get-AuthenticodeSignature -LiteralPath $bootstrap
@@ -40,11 +40,10 @@ jobs:
           $inno=Join-Path $work 'Inno'
           $install=Start-Process -FilePath $bootstrap -ArgumentList ('/SP- /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /NOICONS /DIR="'+$inno+'" /LOG="'+$work+'\compiler.log"') -WindowStyle Hidden -Wait -PassThru
           if ($install.ExitCode -ne 0 -or !(Test-Path "$inno\ISCC.exe")) {Get-Content "$work\compiler.log" -Tail 20; throw 'Install failed'}
-          & ./packaging/test2-setup/Build-Setup.ps1 -Compiler "$inno\ISCC.exe" -SourceRoot $PWD.Path -Exe "$work\app\LumiZoom.exe" -BuildDirectory "$work\output"
+          & ./packaging/rc6-setup/Build-Setup.ps1 -Compiler "$inno\ISCC.exe" -SourceRoot $PWD.Path -Exe "$work\app\LumiZoom.exe" -BuildDirectory "$work\output"
       - name: Install, launch from Start shortcut, exercise app, reinstall and remove
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          $setup=Join-Path $env:RUNNER_TEMP 'test2-setup\output\out\LumiZoom-RC6-Test2-Setup-x64.exe'
-          Write-Host "Local installer hash matches: $((Get-FileHash $setup).Hash -eq 'F27EEB1EA4647E042BC464C7BD54562A2A8E58CE8F38CEE2EEBA51AC65B5B7DA')"
-          & ./packaging/test2-setup/Verify-Setup.ps1 -Setup $setup
+          $setup=Join-Path $env:RUNNER_TEMP 'rc6-setup\output\out\LumiZoom-RC6-Setup-x64.exe'
+          & ./packaging/rc6-setup/Verify-Setup.ps1 -Setup $setup -SourceExe "$env:RUNNER_TEMP\rc6-setup\app\LumiZoom.exe"
