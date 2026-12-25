@@ -8,6 +8,16 @@
 
 LumiZoom is a free, open-source live screen magnifier for Windows. It is designed primarily for people with low vision and older computer users who need a simple, comfortable way to magnify the whole desktop without a permanent magnifier window.
 
+## See LumiZoom RC6 in action
+
+https://github.com/user-attachments/assets/5c4e4523-5c1e-471f-ba87-10e46dfc2ab6
+
+**25 seconds · [Polski](README.pl.md#lumizoom-rc6-w-działaniu) · [RC6 release](https://github.com/lumizoom-project/LumiZoom/releases/tag/v1.0.0-rc.6)**
+
+The desktop zooms to 200% and follows the pointer across a folder of photos. Pressing the same shortcut again brings the whole desktop back into view. The video also shows how to highlight the pointer and switch between light and dark themes.
+
+The video uses a custom **Ctrl + F8** shortcut. RC6 starts with **Ctrl + Alt + Shift + 9**. You can change it in **Controls**.
+
 ## A screen magnifier made for everyday accessibility
 
 Some screen-zoom tools are built mainly for presentations. During everyday use, Windows menus can sometimes be magnified a second time, making them difficult to read and use. LumiZoom was created for people with low vision who need a comfortable magnifier for working at the computer. It keeps desktop magnification consistent so the Start menu and other Windows menus remain readable.

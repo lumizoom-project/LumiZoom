@@ -8,6 +8,16 @@
 
 LumiZoom to bezpłatna lupa ekranowa typu live zoom dla systemu Windows, udostępniana jako otwarte oprogramowanie. Powstała przede wszystkim z myślą o osobach niedowidzących i starszych użytkownikach komputera, którzy potrzebują prostego powiększania całego pulpitu bez stale widocznego okna lupy.
 
+## LumiZoom RC6 w działaniu
+
+https://github.com/user-attachments/assets/b8b04b4b-bf0e-4753-a0a7-08c70d930c16
+
+**25 sekund · [English](README.md#see-lumizoom-rc6-in-action) · [Wydanie RC6](https://github.com/lumizoom-project/LumiZoom/releases/tag/v1.0.0-rc.6)**
+
+Pulpit powiększa się do 200%. Kiedy przesuwasz kursor między zdjęciami, obraz podąża za nim. Ponowne naciśnięcie tego samego skrótu przywraca widok całego pulpitu. W filmie zobaczysz też, jak podświetlić kursor i przełączyć motyw z jasnego na ciemny.
+
+Na potrzeby filmu ustawiliśmy **Ctrl + F8**. Domyślny skrót w RC6 to **Ctrl + Alt + Shift + 9**. Możesz go zmienić w zakładce **Sterowanie**.
+
 ## Lupa ekranowa stworzona z myślą o codziennej dostępności
 
 Niektóre narzędzia do powiększania ekranu są projektowane głównie z myślą o prezentacjach. Podczas codziennej pracy menu Windows może zostać powiększone drugi raz, przez co staje się trudne do odczytania i obsługi. LumiZoom powstał z myślą o osobach niedowidzących, które potrzebują wygodnej lupy do pracy przy komputerze. Zapewnia spójne powiększenie pulpitu, tak aby menu Start i pozostałe menu systemowe pozostawały czytelne.
