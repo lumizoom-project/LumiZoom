@@ -1,7 +1,7 @@
-name: RC6 per-user installer
+name: RC6.2 per-user installer
 on:
   push:
-    branches: [test/rc6-refresh, fix/rc6-autostart]
+    branches: [release/rc6.2]
 permissions:
   contents: read
 jobs:
@@ -25,6 +25,9 @@ jobs:
           $version = '10.0.405'
           @{ sdk=@{ version=$version; rollForward='disable' } } | ConvertTo-Json | Set-Content global.json
           if ((dotnet --version) -ne $version) { throw 'Unexpected SDK selection' }
+          & ./packaging/Test-StableEdges.ps1
+          dotnet build tests/Edges/Probe.csproj -c Release -o "$env:RUNNER_TEMP\edge-probe"
+          if ($LASTEXITCODE) {throw 'Probe failed to build'}
           dotnet publish LumiZoom.csproj -c Release -r win-x64 --self-contained true -p:SourceRevisionId=$env:GITHUB_SHA -o "$work\app"
           if ($LASTEXITCODE) {throw 'Build failed'}
           Write-Host "Rebuilt app SHA256 $((Get-FileHash "$work\app\LumiZoom.exe").Hash)"
@@ -52,11 +55,11 @@ jobs:
           $ErrorActionPreference='Stop'
           $setup=Join-Path $env:RUNNER_TEMP 'rc6-setup\output\out\LumiZoom-RC6-Setup-x64.exe'
           & ./packaging/rc6-setup/Verify-Setup.ps1 -Setup $setup -SourceExe "$env:RUNNER_TEMP\rc6-setup\app\LumiZoom.exe"
-          Copy-Item -LiteralPath $setup -Destination 'LumiZoom-RC6.1-Setup-x64.exe'
+          Copy-Item -LiteralPath $setup -Destination 'LumiZoom-RC6.2-Setup-x64.exe'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: rc6-autostart-verified
-          path: LumiZoom-RC6.1-Setup-x64.exe
+          name: rc62-verified
+          path: LumiZoom-RC6.2-Setup-x64.exe
           if-no-files-found: error
           compression-level: 0
           retention-days: 7

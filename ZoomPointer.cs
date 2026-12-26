@@ -4,17 +4,11 @@ using System.Windows.Forms;
 
 namespace LumiZoom;
 
-// Opt-in portable experiment only. We never move the real pointer, intercept
+// On one monitor we draw the pointer in source coordinates. We never move it, intercept
 // clicks, change Windows mouse settings or attempt to transform input.
 // Windows magnifies this transparent window with the rest of the desktop.
-internal sealed class EdgePreview : Form
+internal sealed class ZoomPointer : Form
 {
-#if STABLE_EDGES
-    internal static bool IsPreview => true;
-#else
-    internal static bool IsPreview => false;
-#endif
-
     const int Hot = 2;
     bool hidden;
     static readonly Point[] Arrow = {
@@ -25,7 +19,7 @@ internal sealed class EdgePreview : Form
     [DllImport("Magnification.dll", SetLastError = true)]
     static extern bool MagShowSystemCursor(bool show);
 
-    internal EdgePreview()
+    internal ZoomPointer()
     {
         Text = "LumiZoom.EdgePointer";
         AutoScaleMode = AutoScaleMode.None;

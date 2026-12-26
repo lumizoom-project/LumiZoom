@@ -1,7 +1,7 @@
-name: RC6 first launch, tray and zoom
+name: RC6.2 first launch, tray and zoom
 on:
   push:
-    branches: [test/rc6-refresh, fix/rc6-autostart]
+    branches: [release/rc6.2]
 permissions:
   contents: read
 jobs:
@@ -31,6 +31,9 @@ jobs:
           @{ sdk=@{ version=$version; rollForward='disable' } } | ConvertTo-Json | Set-Content global.json
           if ((dotnet --version) -ne $version) { throw 'Unexpected SDK selection' }
           & .\packaging\Test-Anchor.ps1
+          & ./packaging/Test-StableEdges.ps1
+          dotnet build tests/Edges/Probe.csproj -c Release -o "$env:RUNNER_TEMP\edge-probe"
+          if ($LASTEXITCODE) {throw 'Probe failed to build'}
           dotnet publish LumiZoom.csproj -c Release -r win-x64 --self-contained true -p:SourceRevisionId=$env:GITHUB_SHA -o "$work\app"
           if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
           Copy-Item -LiteralPath "$work\app\LumiZoom.exe" -Destination $stage

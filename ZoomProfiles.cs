@@ -8,7 +8,7 @@ namespace LumiZoom
 {
  sealed partial class TrayContext
  {
-  static string ProfileSettingsPath => SettingsPath + @"\ZoomProfiles";
+  const string ProfileSettingsPath = SettingsPath + @"\ZoomProfiles";
 
 
 

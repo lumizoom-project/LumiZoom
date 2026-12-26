@@ -12,7 +12,7 @@ sealed partial class TrayContext
     bool hotkeyReady, escapeReady, ownsZoom, exiting;
     int lastX, lastY;
     float lastScale = 1;
-    EdgePreview? edgePointer;
+    ZoomPointer? edgePointer;
     bool edgeUnavailable;
 
     void OnHotkey(int id)
@@ -76,13 +76,13 @@ sealed partial class TrayContext
             return;
         }
 
-        // The normal build keeps the system cursor anchored. Only the explicit
-        // single-monitor preview draws its own pointer at the source hotspot.
-        bool centered = EdgePreview.IsPreview && !edgeUnavailable && level > 1f
-                        && Native.GetSystemMetrics(80) == 1;
+        // A single display can use a stationary viewport at the edges. Retain
+        // the system pointer and the RC6.1 mapping across multiple monitors.
+        const int MonitorCount = 80;
+        bool centered = !edgeUnavailable && level > 1f && Native.GetSystemMetrics(MonitorCount) == 1;
         if (centered)
         {
-            edgePointer ??= new EdgePreview();
+            edgePointer ??= new ZoomPointer();
             if (!edgePointer.Track(p.X, p.Y))
             {
                 centered = false;

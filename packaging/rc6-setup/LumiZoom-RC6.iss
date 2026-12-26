@@ -1,6 +1,6 @@
 #define AppTitle "LumiZoom RC6"
 #define BinaryName "LumiZoom.exe"
-#define BuildNumber "1.0.0.16"
+#define BuildNumber "1.0.0.18"
 
 [Setup]
 AppId={{A5FB6844-5990-4427-97BF-82DFD685DE6C}

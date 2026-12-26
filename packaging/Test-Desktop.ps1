@@ -5,7 +5,7 @@ param(
     [Parameter(Mandatory)] [string]$ExpectedExe,
     [Parameter(Mandatory)] [string]$LogFolder,
     [string]$Aumid,
-    [string]$EdgeProbe,
+    [string]$EdgeProbe = "$env:RUNNER_TEMP\edge-probe\Probe.dll",
     [switch]$EdgeBaseline
 )
 $ErrorActionPreference = 'Stop'
@@ -159,7 +159,7 @@ $log=Join-Path $LogFolder 'startup.log'
 function Assert-RC6Log([int]$TargetId,[string]$Step) {
     if (!(Test-Path -LiteralPath $log)) {throw "Missing log $log" }
     $lines=Get-Content -LiteralPath $log
-    if (!($lines -match "pid=$TargetId $Step$") -or $lines -match 'fatal|marker-error|settings-write-failed|startup-read-failed|startup-change-failed') {
+    if (!($lines -match "pid=$TargetId $Step$") -or $lines -match 'fatal|marker-error|settings-write-failed|startup-read-failed|startup-change-failed|edge-pointer-unavailable|edge-pointer-restore-failed') {
         $lines | Write-Host
         throw "Unexpected log at $Step"
     }
