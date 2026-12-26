@@ -1,5 +1,22 @@
 # Changelog / Historia zmian
 
+## [1.0.0 RC6.1](https://github.com/lumizoom-project/LumiZoom/releases/tag/v1.0.0-rc.6.1) · 1.0.0.16
+
+### English
+
+- Restored **Controls → Start with Windows**. It is off by default. Only **Save** applies the change.
+- Setup keeps the RC6 profile and shortcut. The uninstaller removes the startup entry only when it points to this installation.
+
+### Polski
+
+- Wróciła opcja **Sterowanie → Uruchamiaj razem z Windows**. Domyślnie jest wyłączona. Zmiana obowiązuje po wybraniu **Zapisz**.
+- Aktualizacja zachowuje profil i skrót z RC6. Deinstalator usuwa wpis autostartu tylko wtedy, gdy wskazuje na tę instalację.
+
+## [1.0.0 RC6](https://github.com/lumizoom-project/LumiZoom/releases/tag/v1.0.0-rc.6) · 1.0.0.14
+
+- Redesigned settings, cursor-anchored zoom and a per-user installer without UIAccess or certificate installation.
+- Odświeżone ustawienia, powiększenie podążające za kursorem i instalacja dla bieżącego użytkownika bez UIAccess i dodawania certyfikatów.
+
 ## [1.0.0 RC5](https://github.com/lumizoom-project/LumiZoom/releases/tag/v1.0.0-rc.5) — 2026-12-12
 
 ### English
