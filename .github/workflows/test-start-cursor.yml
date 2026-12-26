@@ -55,6 +55,8 @@ jobs:
             $log="$env:LOCALAPPDATA\LumiZoom\RC6"
           }
           Write-Host "EXE SHA256 $((Get-FileHash $exe).Hash)"
+          dotnet "$env:RUNNER_TEMP\edge-probe\Probe.dll" control
+          if ($LASTEXITCODE) {throw 'Failed unmagnified control'}
           $app=Start-Process -FilePath $exe -PassThru
           try {
             Start-Sleep -Seconds 6

@@ -13,6 +13,21 @@ internal static class Probe
     [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr window, uint cmd);
     [StructLayout(LayoutKind.Sequential)] struct CursorInfo { public int size, flags; public IntPtr cursor; public Point position; }
     [DllImport("user32.dll")] static extern bool GetCursorInfo(ref CursorInfo info);
+    [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
+    static CursorInfo ReadCursor()
+    {
+        var state=new CursorInfo{size=Marshal.SizeOf<CursorInfo>()};
+        Check(GetCursorInfo(ref state),"Cannot read pointer");
+        return state;
+    }
+
+    static void MouseMove(int x,int y,int w,int h)
+    {
+        // A position warp alone does not dispatch a hardware-like mouse move.
+        mouse_event(0x8001,(uint)((x*65536L+32768)/w),(uint)((y*65536L+32768)/h),0,UIntPtr.Zero);
+        Pump(320);
+        Check(Cursor.Position==new Point(x,y),"Unexpected mouse coordinates");
+    }
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point p);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr FindWindow(string? cls, string title);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
@@ -31,10 +46,29 @@ internal static class Probe
         if(Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT")!="github-hosted" ||
            Environment.GetEnvironmentVariable("GITHUB_ACTIONS")!="true") return 2;
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
-        int pid=int.Parse(args[0]);
         var bounds=SystemInformation.VirtualScreen;
         Check(SystemInformation.MonitorCount==1 && bounds.Location==Point.Empty,"Need single display");
         int w=bounds.Width,h=bounds.Height;
+        if(args[0]=="control")
+        {
+            MouseMove(w/3,h/3,w,h);
+            Console.WriteLine($"Unmagnified desktop flags={ReadCursor().flags}, mouse present={GetSystemMetrics(19)}");
+            Win();
+            for(int i=0;i<60 && !IsStartFocus();i++) Pump(120);
+            Pump(1600);
+            try
+            {
+                Check(IsStartFocus() && StartSurface(w,h),"Start not open for control");
+                int stationary=ReadCursor().flags;
+                MouseMove(w*2/5,h*2/5,w,h);
+                int moving=ReadCursor().flags;
+                Console.WriteLine($"Unmagnified Start stationary={stationary} moving={moving}");
+                File.WriteAllText(Path.Combine(Path.GetTempPath(),"start-control.txt"),$"{stationary},{moving}");
+            }
+            finally { if(IsStartFocus()) Win(); Pump(1600); }
+            return 0;
+        }
+        int pid=int.Parse(args[0]);
         Console.WriteLine($"Test desktop {w} x {h}");
         Check(MagInitialize(),"Cannot initialize observer");
         try {
@@ -125,10 +159,11 @@ internal static class Probe
 
     static void TestStart(IntPtr overlay,int w,int h,bool reference)
     {
+        var control=File.ReadAllText(Path.Combine(Path.GetTempPath(),"start-control.txt")).Split(',').Select(int.Parse).ToArray();
         for(int round=0;round<2;round++)
         {
             int x=w/3,y=h/3;
-            Check(SetCursorPos(x,y),"Position failed");
+            MouseMove(x,y,w,h);
             Pump(400);
             Check(IsWindowVisible(overlay),"Arrow missing before Start");
             Win();
@@ -143,17 +178,22 @@ internal static class Probe
                 {
                     if(step>0) {
                         x=w*(step+1)/5; y=h*(step+1)/5;
-                        Check(SetCursorPos(x,y),"Move failed"); Pump(300);
+                        MouseMove(x,y,w,h);
                     }
-                    var state=new CursorInfo{size=Marshal.SizeOf<CursorInfo>()};
-                    Check(GetCursorInfo(ref state),"Cannot read pointer");
+                    var state=ReadCursor();
                     Check(MagGetFullscreenTransform(out var z,out var ox,out var oy),"Transform readback failed");
                     bool drawn=IsWindowVisible(overlay);
                     Console.WriteLine($"Start round={round} step={step} pointer={state.position} flags={state.flags} arrow={drawn} scale={z} offset={ox},{oy}");
                     Check(z==2 && Cursor.Position==new Point(x,y),"Zoom or real cursor changed");
                     if(reference) Check(drawn,"Missing baseline overlay");
                     else {
-                        Check(!drawn && (state.flags & 1)!=0 && state.cursor!=IntPtr.Zero,"Native pointer unavailable");
+                        Check(!drawn,"App overlay still enabled");
+                        if ((state.flags & 1)!=0)
+                            Check(state.cursor!=IntPtr.Zero,"No native cursor handle");
+                        else {
+                            Check(state.flags==2 && control[step==0?0:1]==2,"Cursor missing with magnification only");
+                            Console.WriteLine("LIMIT: system cursor suppressed even without LumiZoom. Visibility needs a physical display.");
+                        }
                         Check(Math.Abs(ox-x/2.0)<=1 && Math.Abs(oy-y/2.0)<=1,"Wrong offset for system cursor");
                     }
                 }
