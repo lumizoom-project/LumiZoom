@@ -47,6 +47,9 @@ sealed partial class TrayContext
                 Text=L("LumiZoom — ustawienia");
                 version.Text=L("Wersja")+"  "+AppVersion;author.Text=L("Autor")+"  "+AppAuthor;
                 hint.Text=owner.StatusHint();
+                startupHint.Text=StartupHint();
+                startupHint.Visible=startupHint.Text.Length!=0;
+                startWithWindows.AccessibleDescription=startupHint.Text;
                 hint.Key=HotkeyText(owner.hotkeyModifiers,owner.hotkeyKey);hint.Colors=p;
                 faster.AccessibleName=durationLabel.Text+" −100 ms";slower.AccessibleName=durationLabel.Text+" +100 ms";
                 profiles.Choice.AccessibleName=L("Profil do usunięcia");
@@ -95,7 +98,7 @@ sealed partial class TrayContext
                 foreach(var c in new Control[]{zoomLabel,amount,unit,scale}) { c.BackColor=p.Ocean;c.ForeColor=p.Foam; }
                 zoomLabel.BackColor=Color.Transparent;
                 duration.BackColor=p.Paper;
-                foreach(var label in new[]{hint,trayHint,mouse.Scope,version,author,projectLabel,contactLabel}) {
+                foreach(var label in new[]{hint,trayHint,startupHint,mouse.Scope,version,author,projectLabel,contactLabel}) {
                     label.Font=Face(Math.Max(11,size-1));label.ForeColor=p.Muted;
                 }
                 if(!owner.hotkeyReady || !owner.magnificationInitialized)hint.ForeColor=p.HC?p.Ink:p.Dark?Hex(0xFFBD83):Hex(0x9E390D);
@@ -275,7 +278,9 @@ sealed partial class TrayContext
                         MouseRow(mouse.OutLabel,mouse.OutField,mouse.OutChoose);
                         Space(12);LabelRow(mouse.Scope);
                     }
-                    Line(3);Toggle(clickIcon);Space(8);LabelRow(trayHint); break;
+                    Line(3);Toggle(startWithWindows);
+                    if(startupHint.Text.Length>0){Space(5);LabelRow(startupHint);}
+                    Space(10);Toggle(clickIcon);Space(8);LabelRow(trayHint); break;
                 case 2:
                     Space(10);Toggle(highlight);Space(15);
                     preview.SetBounds(0,y,width,D(138));y=preview.Bottom;Space(18);

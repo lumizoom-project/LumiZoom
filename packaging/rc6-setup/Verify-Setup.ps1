@@ -59,7 +59,7 @@ Write-Host "Installed SHA256 $actual"
 if ($actual -ne (Get-FileHash -LiteralPath $SourceExe).Hash) {throw 'Wrong installed program'}
 if (!(Test-Path -LiteralPath "$folder\LICENSE.txt") -or (Test-Path -LiteralPath "$folder\Prepare-LumiZoom.ps1")) {throw 'Unexpected payload'}
 $registration=Get-ItemProperty -LiteralPath "HKCU:\$uninstall"
-if ($registration.DisplayName -ne 'LumiZoom RC6' -or $registration.DisplayVersion -ne '1.0.0.14' -or (Test-Path -LiteralPath "HKLM:\$uninstall")) {throw 'Incorrect uninstall registration'}
+if ($registration.DisplayName -ne 'LumiZoom RC6' -or $registration.DisplayVersion -ne '1.0.0.16' -or (Test-Path -LiteralPath "HKLM:\$uninstall")) {throw 'Incorrect uninstall registration'}
 Write-Host 'PASS per-user installation, uninstall registration and license'
 Assert-TestLink $start
 if (Test-Path -LiteralPath $desktop) {throw 'Unexpected desktop icon'}

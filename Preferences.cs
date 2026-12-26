@@ -55,7 +55,7 @@ sealed partial class TrayContext
         readonly Label projectLabel=Caption("Strona projektu"),contactLabel=Caption("Kontakt");
         readonly LinkLabel project=new(){Text=ProjectUrl,AutoSize=false,UseMnemonic=false},mail=new(){Text=ContactEmail,AutoSize=false,UseMnemonic=false};
         readonly ActionButton reset=new("Przywróć domyślne","link","reset"),cancel=new("Anuluj"){DialogResult=DialogResult.Cancel},
-            ok=new("Zapisz","primary","check"){DialogResult=DialogResult.OK};
+            ok=new("Zapisz","primary","check");
         readonly ToolTip help=new();
         readonly Dictionary<(float,bool),Font> fonts=new();
         readonly Image logo;
@@ -75,8 +75,9 @@ sealed partial class TrayContext
                 fonts[(points,bold)]=f=new Font(bold?"Segoe UI Semibold":"Segoe UI",points);
             return f;
         }
-        public Preferences(TrayContext ctx)
+        public Preferences(TrayContext ctx, ILoginStartup? startup=null)
         {
+            loginStartup=startup??new StartWithWindows();
             owner=ctx;
             AutoScaleMode=AutoScaleMode.None;StartPosition=FormStartPosition.CenterScreen;
             MinimizeBox=false;MaximizeBox=true;DoubleBuffered=true;ResizeRedraw=true;
@@ -117,7 +118,7 @@ sealed partial class TrayContext
             mouse=ctx.MouseSettings(this,pages[1]);
             mouse.Scope.AutoSize=mouse.InLabel.AutoSize=mouse.OutLabel.AutoSize=false;
             mouse.InLabel.TextAlign=mouse.OutLabel.TextAlign=ContentAlignment.MiddleLeft;
-            pages[1].Controls.AddRange([dividers[3],clickIcon,trayHint]);
+            pages[1].Controls.AddRange([dividers[3],startWithWindows,startupHint,clickIcon,trayHint]);
             pages[2].Controls.AddRange([highlight,preview,colorLabel,..swatches,other,dividers[4],alphaLabel,alphaValue,alpha]);
             pages[3].Controls.AddRange([sizeLabel,..sizes,themeLabel,..themes,dividers[5],languageLabel,language]);
             pages[4].Controls.AddRange([purpose,version,author,projectLabel,project,contactLabel,mail]);
@@ -166,6 +167,7 @@ sealed partial class TrayContext
             foreach(var button in themes)button.Click+=(_,_)=>{ctx.themeMode=button.Index;RefreshStyle();};
             reset.Click+=(_,_)=>{
                 SyncLevel(200);duration.Value=300;live.Checked=false;clickIcon.Checked=false;
+                if(startWithWindows.Enabled)startWithWindows.Checked=false;
                 ctx.highlightColorArgb=Color.Yellow.ToArgb();alpha.Value=45;highlight.Checked=false;RefreshColor();
                 mods=7;key=0x39;shortcut.Text=HotkeyText(mods,key);
                 mouse.In=mouse.Out=default;mouse.Enabled.Checked=false;
@@ -182,9 +184,11 @@ sealed partial class TrayContext
             ActiveControl=nav[0];
             Resize+=(_,_)=>Arrange();
             DpiChanged+=(_,_)=>BeginInvoke((Action)(()=>{if(!IsDisposed){ResizeLimit();RefreshStyle();}}));
-            FormClosing+=ConfirmSettings;
+            ok.Click+=async (_,_)=>await SaveAndCloseAsync();
+            FormClosing+=(_,e)=>{if(savingStartup && !owner.exiting && e.CloseReason==CloseReason.UserClosing)e.Cancel=true;};
             FormClosed+=(_,_)=>Finish();
             Shown+=(_,_)=>{RefreshStyle();StartupLog.Record("settings-visible");StartupLog.MarkShown();};
+            Shown+=async (_,_)=>await ReadStartupAsync();
         }
 
         int? externalZoom;
@@ -219,13 +223,21 @@ sealed partial class TrayContext
             preview.Highlight=Color.FromArgb(c.highlightColorArgb);preview.Invalidate();
             foreach(var item in swatches){item.Selected=item.Swatch.ToArgb()==c.highlightColorArgb;item.Invalidate();}
         }
-        void ConfirmSettings(object? sender,FormClosingEventArgs e)
+        async Task SaveAndCloseAsync()
         {
-            if(DialogResult!=DialogResult.OK || !mouse.Enabled.Checked)return;
-            string? problem=mouse.In.ConflictsWith(mouse.Out)?"Oba skróty myszy muszą być różne.":
-                (mouse.In.Valid||mouse.Out.Valid)&&!owner.mouseShortcuts.Enable()?"Nie udało się uruchomić skrótów myszy.":null;
-            if(problem==null)return;
-            e.Cancel=true;Navigate(1);MessageBox.Show(this,L(problem),"LumiZoom");
+            if(savingStartup || owner.exiting)return;
+            if(mouse.Enabled.Checked){
+                string? problem=mouse.In.ConflictsWith(mouse.Out)?"Oba skróty myszy muszą być różne.":
+                    (mouse.In.Valid||mouse.Out.Valid)&&!owner.mouseShortcuts.Enable()?"Nie udało się uruchomić skrótów myszy.":null;
+                if(problem!=null){Navigate(1);MessageBox.Show(this,L(problem),"LumiZoom");return;}
+            }
+            if(!await CommitStartupAsync()){
+                if(IsDisposed || owner.exiting)return;
+                Navigate(1);
+                MessageBox.Show(this,L("Nie udało się zmienić autostartu. Sprawdź ustawienia Windows."),"LumiZoom");
+                return;
+            }
+            DialogResult=DialogResult.OK;
         }
         void Finish()
         {

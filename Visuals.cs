@@ -189,7 +189,7 @@ internal sealed class Switch : CheckBox
     {
         var g=e.Graphics;var p=Colors;g.SmoothingMode=SmoothingMode.AntiAlias;
         int w=this.Px(48),h=this.Px(26),x=Width-w-2,y=(Height-h)/2,pad=this.Px(4),size=h-2*pad;
-        TextRenderer.DrawText(g,Text,Font,new Rectangle(0,0,x-this.Px(10),Height),p.Ink,TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding|TextFormatFlags.WordBreak|TextFormatFlags.VerticalCenter);
+        TextRenderer.DrawText(g,Text,Font,new Rectangle(0,0,x-this.Px(10),Height),Enabled?p.Ink:p.Muted,TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding|TextFormatFlags.WordBreak|TextFormatFlags.VerticalCenter);
         g.Box(new Rectangle(x,y,w,h),h,Checked?p.Solid:p.Rail,Checked?p.Solid:p.Muted);
         g.Box(new Rectangle(Checked?x+w-size-pad:x+pad,y+pad,size,size),size,Checked?p.OnSolid:p.Muted);
         if(Focused&&ShowFocusCues) ControlPaint.DrawFocusRectangle(g,ClientRectangle,p.Ink,p.Paper);

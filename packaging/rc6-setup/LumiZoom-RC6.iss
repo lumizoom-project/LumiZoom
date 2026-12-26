@@ -1,6 +1,6 @@
 #define AppTitle "LumiZoom RC6"
 #define BinaryName "LumiZoom.exe"
-#define BuildNumber "1.0.0.14"
+#define BuildNumber "1.0.0.16"
 
 [Setup]
 AppId={{A5FB6844-5990-4427-97BF-82DFD685DE6C}
@@ -16,7 +16,9 @@ DisableProgramGroupPage=yes
 UsePreviousAppDir=no
 UsePreviousTasks=no
 PrivilegesRequired=lowest
+#if VER >= EncodeVer(7, 0, 0)
 SetupArchitecture=x64
+#endif
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
@@ -62,3 +64,17 @@ Name: "{userdesktop}\{#AppTitle}"; Filename: "{app}\{#BinaryName}"; WorkingDir: 
 
 [Run]
 Filename: "{app}\{#BinaryName}"; Description: "{cm:LaunchProgram,{#AppTitle}}"; Flags: nowait postinstall skipifsilent runasoriginaluser
+
+[Code]
+const
+  RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Cmd: String;
+begin
+  if CurUninstallStep = usUninstall then
+    if RegQueryStringValue(HKCU, RunKey, '{#AppTitle}', Cmd) then
+      if CompareText(Cmd, ExpandConstant('"{app}\{#BinaryName}"')) = 0 then
+        RegDeleteValue(HKCU, RunKey, '{#AppTitle}');
+end;

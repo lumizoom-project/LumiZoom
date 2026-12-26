@@ -53,6 +53,18 @@ static class StartupLog
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
     static extern int GetCurrentPackageFamilyName(ref uint length, StringBuilder name);
 
+    internal static bool HasPackageIdentity()
+    {
+        uint length = 256;
+        int result = GetCurrentPackageFamilyName(ref length, new StringBuilder((int)length));
+        return result switch
+        {
+            0 => true,
+            15700 => false, // APPMODEL_ERROR_NO_PACKAGE
+            _ => throw new System.ComponentModel.Win32Exception(result)
+        };
+    }
+
     static string DirectoryPath()
     {
         var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);

@@ -10,7 +10,7 @@ $ErrorActionPreference='Stop'
 $tool=(Resolve-Path -LiteralPath $Compiler).Path
 if ((Get-FileHash -LiteralPath $tool).Hash -ne 'E0F9F1DC32032650C6629F6DEE41EB6D20BA140E4E3C07C25D8A24F9BA781644') {throw 'Expected Inno Setup 7.1.1 x64 compiler'}
 if ((Get-AuthenticodeSignature -LiteralPath $tool).Status -ne 'Valid') {throw 'Invalid compiler signature'}
-if ((Get-Item -LiteralPath $Exe).VersionInfo.FileVersion -ne '1.0.0.14') {throw 'Expected RC6 EXE'}
+if ((Get-Item -LiteralPath $Exe).VersionInfo.FileVersion -ne '1.0.0.16') {throw 'Expected RC6 EXE'}
 Write-Host "Application SHA256 $((Get-FileHash -LiteralPath $Exe).Hash)"
 $icon=Join-Path $SourceRoot 'assets\LumiZoom.ico'
 $license=Join-Path $SourceRoot 'LICENSE'
