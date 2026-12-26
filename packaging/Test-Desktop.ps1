@@ -75,6 +75,34 @@ public static class RC6Desktop {
         Thread.Sleep(850);
         RequireTray(id);
     }
+    static IntPtr Setting(int id, string en, string pl) {
+        for(int i=0;i<30;i++) {
+            Thread.Sleep(150);
+            IntPtr form=Find(id,true), found=IntPtr.Zero;
+            if(form==IntPtr.Zero) continue;
+            EnumChildWindows(form,(child,unused)=>{
+                if(!IsWindowVisible(child)) return true;
+                var text=new StringBuilder(160);
+                SendMessageTimeout(child,13,(IntPtr)160,text,2,500,out _);
+                if(text.ToString()!=en && text.ToString()!=pl) return true;
+                found=child;
+                return false;
+            },IntPtr.Zero);
+            if(found!=IntPtr.Zero) return found;
+        }
+        throw new Exception("Missing setting: "+en);
+    }
+    public static void ToggleStartup(int id,bool save) {
+        PostMessage(Setting(id,"Controls","Sterowanie"),0x00F5,IntPtr.Zero,IntPtr.Zero);
+        var option=Setting(id,"Start with Windows","Uruchamiaj razem z Windows");
+        // Send Space only to the installed app's check box.
+        PostMessage(option,0x0100,(IntPtr)32,(IntPtr)1);
+        PostMessage(option,0x0101,(IntPtr)32,new IntPtr(unchecked((int)0xC0000001)));
+        var button=save?Setting(id,"Save","Zapisz"):Setting(id,"Cancel","Anuluj");
+        PostMessage(button,0x00F5,IntPtr.Zero,IntPtr.Zero);
+        Thread.Sleep(850);
+        RequireTray(id);
+    }
     public static void Stop(int id){
         IntPtr w=Find(id,false);
         if(w==IntPtr.Zero || !PostMessage(w,0x0010,IntPtr.Zero,IntPtr.Zero))throw new Exception("Cannot request clean shutdown");
@@ -119,7 +147,7 @@ $log=Join-Path $LogFolder 'startup.log'
 function Assert-RC6Log([int]$TargetId,[string]$Step) {
     if (!(Test-Path -LiteralPath $log)) {throw "Missing log $log" }
     $lines=Get-Content -LiteralPath $log
-    if (!($lines -match "pid=$TargetId $Step$") -or $lines -match 'fatal|marker-error|settings-write-failed') {
+    if (!($lines -match "pid=$TargetId $Step$") -or $lines -match 'fatal|marker-error|settings-write-failed|startup-read-failed|startup-change-failed') {
         $lines | Write-Host
         throw "Unexpected log at $Step"
     }

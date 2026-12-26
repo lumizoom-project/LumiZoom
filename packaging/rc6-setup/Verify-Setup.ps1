@@ -71,7 +71,33 @@ Start-Sleep -Seconds 6
 $running=Get-Process LumiZoom | Where-Object Path -eq $exe | Select-Object -First 1
 if (!$running) { throw 'Launch from the installed Start shortcut failed' }
 & (Join-Path $PSScriptRoot '..\Test-Desktop.ps1') -App $running -ExpectedExe $exe -LogFolder "$env:LOCALAPPDATA\LumiZoom\RC6"
+function Assert-StartupEnabled {
+    $command=Get-ItemPropertyValue -LiteralPath $runPath -Name 'LumiZoom RC6'
+    if ($command -ne ('"'+$exe+'"')) { throw 'Incorrect sign-in command' }
+}
+function Test-StartupSwitch([bool]$Save) {
+    $request=Start-Process -FilePath $exe -PassThru
+    if (!$request.WaitForExit(6000)) {throw 'Failed to open settings in the existing instance'}
+    [RC6Desktop]::ToggleStartup($tray.Id,$Save)
+}
+Assert-NoStartup
+$tray=Start-Process -FilePath $exe -PassThru
+Start-Sleep -Seconds 4
+[RC6Desktop]::RequireTray($tray.Id)
+Test-StartupSwitch $false
+Assert-NoStartup
+Test-StartupSwitch $true
+Assert-StartupEnabled
+Test-StartupSwitch $true
+Assert-NoStartup
+Test-StartupSwitch $true
+Assert-StartupEnabled
+[RC6Desktop]::Stop($tray.Id)
+if (!$tray.WaitForExit(7000) -or $tray.ExitCode -ne 0) {throw 'Failed to exit tray'}
+Write-Host 'PASS installed Controls switch, Cancel, Save on, Save off and re-enable'
 Invoke-Wizard $Setup '/TASKS="desktopicon"' 'reinstall.log'
+Assert-StartupEnabled
+Write-Host 'PASS reinstall retained the opt-in sign-in command'
 Assert-TestLink $desktop
 Assert-TestLink $start
 if ((Get-FileHash -LiteralPath $exe).Hash -ne $actual) {throw 'Reinstall changed app'}
@@ -84,4 +110,4 @@ foreach ($path in $exe,$remover,$start,$desktop,"HKCU:\$uninstall") {
 }
 Assert-NoStartup
 if ((@(Get-TestCerts) -join ',') -ne $before) {throw 'Unexpected LumiZoom trust changes'}
-Write-Host 'PASS uninstall removed binaries, shortcuts and registration'
+Write-Host 'PASS uninstall removed binaries, shortcuts, registration and sign-in command'

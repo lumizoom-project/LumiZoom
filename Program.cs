@@ -10,7 +10,7 @@ namespace LumiZoom
 {
  sealed partial class TrayContext:ApplicationContext
  {
-  const int ID=0x544C; const string AppVersion="1.0 RC6"; const string AppAuthor="Łukasz Kuczek"; const string ProjectUrl="https://github.com/lumizoom-project/LumiZoom"; const string ContactEmail="lumizoom.project@gmail.com"; readonly NotifyIcon tray; readonly MessageWindow window; readonly Timer timer; readonly ToolStripMenuItem toggleMenu,optionsMenu,exitMenu; readonly ContextMenuStrip trayMenu; const string SettingsPath=@"Software\LumiZoom.RC6"; readonly bool magnificationInitialized;
+  const int ID=0x544C; const string AppVersion="1.0 RC6.1"; const string AppAuthor="Łukasz Kuczek"; const string ProjectUrl="https://github.com/lumizoom-project/LumiZoom"; const string ContactEmail="lumizoom.project@gmail.com"; readonly NotifyIcon tray; readonly MessageWindow window; readonly Timer timer; readonly ToolStripMenuItem toggleMenu,optionsMenu,exitMenu; readonly ContextMenuStrip trayMenu; const string SettingsPath=@"Software\LumiZoom.RC6"; readonly bool magnificationInitialized;
   uint hotkeyModifiers,hotkeyKey;
   Form? optionsForm;
   int zoom, animationMs, fontSizeMode, themeMode, languageMode, highlightOpacity, highlightColorArgb; bool trayClick, applyZoomLive, cursorHighlight, enabled, animating; float level=1, fromLevel, toLevel; DateTime animationStart;  readonly CursorHalo halo;

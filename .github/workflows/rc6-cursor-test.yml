@@ -1,7 +1,7 @@
 name: RC6 first launch, tray and zoom
 on:
   push:
-    branches: [test/rc6-refresh]
+    branches: [test/rc6-refresh, fix/rc6-autostart]
 permissions:
   contents: read
 jobs:

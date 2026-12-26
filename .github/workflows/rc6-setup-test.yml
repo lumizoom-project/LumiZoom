@@ -1,7 +1,7 @@
 name: RC6 per-user installer
 on:
   push:
-    branches: [test/rc6-refresh]
+    branches: [test/rc6-refresh, fix/rc6-autostart]
 permissions:
   contents: read
 jobs:
@@ -28,6 +28,11 @@ jobs:
           dotnet publish LumiZoom.csproj -c Release -r win-x64 --self-contained true -p:SourceRevisionId=$env:GITHUB_SHA -o "$work\app"
           if ($LASTEXITCODE) {throw 'Build failed'}
           Write-Host "Rebuilt app SHA256 $((Get-FileHash "$work\app\LumiZoom.exe").Hash)"
+      - name: Exercise sign-in settings in all eight languages
+        shell: pwsh
+        run: |
+          dotnet run --project tests/Autostart/Autostart.csproj -c Release
+          if ($LASTEXITCODE) {throw 'Autostart checks failed'}
       - name: Build the per-user installer with Inno Setup 7.1.1 x64
         shell: pwsh
         run: |
@@ -47,3 +52,11 @@ jobs:
           $ErrorActionPreference='Stop'
           $setup=Join-Path $env:RUNNER_TEMP 'rc6-setup\output\out\LumiZoom-RC6-Setup-x64.exe'
           & ./packaging/rc6-setup/Verify-Setup.ps1 -Setup $setup -SourceExe "$env:RUNNER_TEMP\rc6-setup\app\LumiZoom.exe"
+          Copy-Item -LiteralPath $setup -Destination 'LumiZoom-RC6.1-Setup-x64.exe'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: rc6-autostart-verified
+          path: LumiZoom-RC6.1-Setup-x64.exe
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
