@@ -1,5 +1,17 @@
 # Changelog / Historia zmian
 
+## [1.0.0 RC6.2](https://github.com/lumizoom-project/LumiZoom/releases/tag/v1.0.0-rc.6.2) · 1.0.0.18
+
+### English
+
+- On a single monitor, the view stays at the desktop edge until the pointer reaches the middle. LumiZoom draws an arrow at the click point.
+- Multiple monitors retain the previous tracking behaviour. The update keeps RC6 settings, shortcuts, profiles and optional startup at sign-in.
+
+### Polski
+
+- Na jednym monitorze widok pozostaje przy krawędzi pulpitu, dopóki wskaźnik nie dotrze do środka. LumiZoom pokazuje strzałkę w miejscu kliknięcia.
+- Przy kilku monitorach obraz przesuwa się jak w RC6.1. Aktualizacja zachowuje ustawienia, skróty, profile i opcjonalny autostart RC6.
+
 ## [1.0.0 RC6.1](https://github.com/lumizoom-project/LumiZoom/releases/tag/v1.0.0-rc.6.1) · 1.0.0.16
 
 ### English
