@@ -109,6 +109,20 @@ internal static class Probe
         catch {return "unknown";}
     }
 
+    static bool IsStartFocus() => Host(GetForegroundWindow()) is "StartMenuExperienceHost" or "SearchHost";
+
+    static bool StartSurface(int width, int height)
+    {
+        // Windows can put the keyboard focus in the search box. Independently
+        // check which process owns the menu body without clicking in it.
+        var hosts = new HashSet<string>();
+        for (int i=1;i<=5;i++)
+            for (int j=1;j<=5;j++)
+                hosts.Add(Host(WindowFromPoint(new Point(width*i/6,height*j/6))));
+        Console.WriteLine("Visible hosts on the disposable desktop: "+string.Join(", ",hosts));
+        return hosts.Contains("StartMenuExperienceHost");
+    }
+
     static void TestStart(IntPtr overlay,int w,int h,bool reference)
     {
         for(int round=0;round<2;round++)
@@ -118,11 +132,11 @@ internal static class Probe
             Pump(400);
             Check(IsWindowVisible(overlay),"Arrow missing before Start");
             Win();
-            for(int i=0;i<60 && Host(GetForegroundWindow())!="StartMenuExperienceHost";i++) Pump(120);
-            Pump(500);
+            for(int i=0;i<60 && !IsStartFocus();i++) Pump(120);
+            Pump(1600);
             var start=GetForegroundWindow();
             Console.WriteLine($"Start foreground {Host(start)}; z-order Start={Rank(start)} arrow={Rank(overlay)}");
-            Check(Host(start)=="StartMenuExperienceHost","No Start foreground");
+            Check(IsStartFocus() && StartSurface(w,h),"Start menu body not confirmed");
             try
             {
                 for(int step=0;step<3;step++)
@@ -144,8 +158,8 @@ internal static class Probe
                     }
                 }
             }
-            finally { if(Host(GetForegroundWindow())=="StartMenuExperienceHost") Win(); }
-            Pump(1200);
+            finally { if(IsStartFocus()) Win(); }
+            Pump(1600);
             Check(IsWindowVisible(overlay),"Arrow missing after Start");
             Check(MagGetFullscreenTransform(out var after,out var ax,out var ay) && after==2 &&
                   ax==x-(w+2)/4 && ay==y-(h+2)/4,"Stable edges not restored");
