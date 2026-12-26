@@ -1,0 +1,51 @@
+name: RC6.1 single-display edge experiment
+on:
+  push:
+    branches: [test/rc61-stable-edges]
+permissions:
+  contents: read
+jobs:
+  edges:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          dotnet-version: '10.0.405'
+      - name: Check both offset calculations and build the isolated preview
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') {throw 'Expected isolated runner'}
+          $os=Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+          Write-Host "OS $($os.ProductName) $($os.CurrentBuild).$($os.UBR)"
+          @{sdk=@{version='10.0.405';rollForward='disable'}} | ConvertTo-Json | Set-Content global.json
+          & ./packaging/Test-Anchor.ps1
+          & ./packaging/Test-StableEdges.ps1
+          dotnet build tests/Edges/Probe.csproj -c Release -o "$env:RUNNER_TEMP\probe"
+          if ($LASTEXITCODE) {throw 'Probe failed to build'}
+          dotnet publish LumiZoom.csproj -c Release -r win-x64 --self-contained true -p:StableEdges=true -p:SourceRevisionId=$env:GITHUB_SHA -o "$env:RUNNER_TEMP\app"
+          if ($LASTEXITCODE) {throw 'Preview failed to build'}
+      - name: Check the real full-screen transform, pointer, blank click target and cleanup
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $exe="$env:RUNNER_TEMP\app\LumiZoom.exe"
+          $log="$env:LOCALAPPDATA\LumiZoom\EdgeTest"
+          Write-Host "Edge preview SHA256 $((Get-FileHash $exe).Hash)"
+          if ((Get-Item $exe).VersionInfo.FileVersion -ne '1.0.0.17' -or (Test-Path $log)) {throw 'Expected fresh test preview'}
+          $app=Start-Process -FilePath $exe -PassThru
+          try {
+            Start-Sleep -Seconds 6
+            & ./packaging/Test-Desktop.ps1 -App $app -ExpectedExe $exe -LogFolder $log -EdgeProbe "$env:RUNNER_TEMP\probe\Probe.dll"
+            if (Test-Path 'HKCU:\Software\LumiZoom.RC6') {throw 'Touched release settings'}
+            if ((Get-Content "$log\startup.log") -match 'edge-pointer-unavailable|edge-pointer-restore-failed') {throw 'Pointer problem'}
+          } finally {
+            if (Test-Path "$log\startup.log") {Get-Content "$log\startup.log" -Tail 35}
+            if ('RC6Desktop' -as [type]) {
+              Get-Process LumiZoom -ErrorAction SilentlyContinue | Where-Object Path -eq $exe | ForEach-Object {[RC6Desktop]::Stop($_.Id)}
+            }
+          }

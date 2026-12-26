@@ -4,7 +4,8 @@ param(
     [Parameter(Mandatory)] [Diagnostics.Process]$App,
     [Parameter(Mandatory)] [string]$ExpectedExe,
     [Parameter(Mandatory)] [string]$LogFolder,
-    [string]$Aumid
+    [string]$Aumid,
+    [string]$EdgeProbe
 )
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or
@@ -162,10 +163,17 @@ Assert-RC6Log $App.Id 'first-run'
 Assert-RC6Log $App.Id 'settings-visible'
 Assert-RC6Log $App.Id 'settings-closed'
 [RC6Desktop]::Zoom($App.Id,$false)
-foreach ($point in @(@(210,165),@(612,397),@(788,530))) {
-    [RC6Desktop]::Scale(2,$point[0],$point[1])
+if ($EdgeProbe) {
+    Assert-RC6Log $App.Id 'edge-pointer-on'
+    & dotnet $EdgeProbe $App.Id
+    if ($LASTEXITCODE) {throw 'Edge tracking test failed'}
+} else {
+    foreach ($point in @(@(210,165),@(612,397),@(788,530))) {
+        [RC6Desktop]::Scale(2,$point[0],$point[1])
+    }
 }
 [RC6Desktop]::Zoom($App.Id,$true)
+if ($EdgeProbe) { Assert-RC6Log $App.Id 'edge-pointer-off' }
 Stop-RC6 $App
 Assert-RC6Log $App.Id 'exit'
 Request-RC6Launch
@@ -181,5 +189,6 @@ if ($live.Count -ne 1 -or $live[0].Id -ne $second.Id) { throw 'Duplicate or miss
 Assert-RC6Log $second.Id 'settings-visible'
 [RC6Desktop]::Zoom($second.Id,$false)
 Stop-RC6 $second
+if ($EdgeProbe) { Assert-RC6Log $second.Id 'edge-pointer-off' }
 Assert-RC6Log $second.Id 'exit'
 Write-Host "PASS RC6: first settings, save, hotkey, cursor, Esc, tray restart, activation, X, 2x exit, restore. Package=$([bool]$Aumid)"

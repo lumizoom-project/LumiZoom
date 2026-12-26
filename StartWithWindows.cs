@@ -69,6 +69,7 @@ internal sealed class StartWithWindows : ILoginStartup
 
     static async Task<LoginMode> ApplyAsync(bool? enable)
     {
+        if (EdgePreview.IsPreview) return LoginMode.Unavailable;
         // A missing task or access error in an MSIX must never fall back to HKCU.
         if (!StartupLog.HasPackageIdentity())
             return ApplyDesktop(enable, Application.ExecutablePath, ReadRun, WriteRun);

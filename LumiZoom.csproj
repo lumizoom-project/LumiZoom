@@ -26,6 +26,12 @@
     <Copyright>© 2026 Łukasz Kuczek</Copyright>
     <RepositoryUrl>https://github.com/lumizoom-project/LumiZoom</RepositoryUrl>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(StableEdges)' == 'true'">
+    <DefineConstants>$(DefineConstants);STABLE_EDGES</DefineConstants>
+    <FileVersion>1.0.0.17</FileVersion>
+    <InformationalVersion>1.0.0-rc.6.1.edges</InformationalVersion>
+    <Product>LumiZoom · Edge test</Product>
+  </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="LumiZoom-icon-master.png" LogicalName="LumiZoom.Brand" />
     <Compile Remove="tools\RenderBrandIcon.cs" />

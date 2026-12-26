@@ -12,6 +12,8 @@ sealed partial class TrayContext
     bool hotkeyReady, escapeReady, ownsZoom, exiting;
     int lastX, lastY;
     float lastScale = 1;
+    EdgePreview? edgePointer;
+    bool edgeUnavailable;
 
     void OnHotkey(int id)
     {
@@ -74,9 +76,26 @@ sealed partial class TrayContext
             return;
         }
 
-        // Ease the scale only. Smoothing the origin would separate the pointer and the target.
-        int x = CursorAnchor.Offset(p.X, Native.GetSystemMetrics(VirtualX), width, level);
-        int y = CursorAnchor.Offset(p.Y, Native.GetSystemMetrics(VirtualY), height, level);
+        // The normal build keeps the system cursor anchored. Only the explicit
+        // single-monitor preview draws its own pointer at the source hotspot.
+        bool centered = EdgePreview.IsPreview && !edgeUnavailable && level > 1f
+                        && Native.GetSystemMetrics(80) == 1;
+        if (centered)
+        {
+            edgePointer ??= new EdgePreview();
+            if (!edgePointer.Track(p.X, p.Y))
+            {
+                centered = false;
+                edgeUnavailable = true;
+                StartupLog.Record("edge-pointer-unavailable");
+            }
+        }
+        if (!centered) edgePointer?.ReleasePointer();
+        int left = Native.GetSystemMetrics(VirtualX), top = Native.GetSystemMetrics(VirtualY);
+        int x = centered ? CursorAnchor.CenteredOffset(p.X, left, width, level)
+                         : CursorAnchor.Offset(p.X, left, width, level);
+        int y = centered ? CursorAnchor.CenteredOffset(p.Y, top, height, level)
+                         : CursorAnchor.Offset(p.Y, top, height, level);
         if (lastScale != level || x != lastX || y != lastY)
         {
             if (!Native.MagSetFullscreenTransform(level, x, y))
@@ -100,6 +119,7 @@ sealed partial class TrayContext
     void ResetZoom(string? message = null)
     {
         timer.Stop();
+        edgePointer?.ReleasePointer();
         enabled = animating = false;
         halo.Hide();
         if (ownsZoom && !Native.MagSetFullscreenTransform(1, 0, 0))
@@ -133,6 +153,7 @@ sealed partial class TrayContext
         exiting = true;
         Application.Idle -= OnFirstIdle;
         ResetZoom();
+        edgePointer?.Dispose();
         mouseShortcuts.Dispose();
         if (magnificationInitialized) Native.MagUninitialize();
         if (hotkeyReady) Native.UnregisterHotKey(window.Handle, ID);

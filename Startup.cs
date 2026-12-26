@@ -73,7 +73,7 @@ static class StartupLog
         var family = new StringBuilder((int)length);
         if (GetCurrentPackageFamilyName(ref length, family) == 0)
             return Path.Combine(local, "Packages", family.ToString(), "LocalState", "RC6");
-        return Path.Combine(local, "LumiZoom", "RC6");
+        return Path.Combine(local, "LumiZoom", EdgePreview.IsPreview ? "EdgeTest" : "RC6");
     }
 
     internal static bool FirstRun
