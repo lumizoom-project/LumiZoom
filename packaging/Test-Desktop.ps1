@@ -6,7 +6,8 @@ param(
     [Parameter(Mandatory)] [string]$LogFolder,
     [string]$Aumid,
     [string]$EdgeProbe = "$env:RUNNER_TEMP\edge-probe\Probe.dll",
-    [switch]$EdgeBaseline
+    [switch]$EdgeBaseline,
+    [string]$StartTest
 )
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or
@@ -178,7 +179,8 @@ if ($EdgeBaseline) {
     [RC6Desktop]::OriginalEdges()
 } elseif ($EdgeProbe) {
     Assert-RC6Log $App.Id 'edge-pointer-on'
-    & dotnet $EdgeProbe $App.Id
+    if ($StartTest) { & dotnet $EdgeProbe $App.Id $StartTest }
+    else { & dotnet $EdgeProbe $App.Id }
     if ($LASTEXITCODE) {throw 'Edge tracking test failed'}
 } else {
     foreach ($point in @(@(210,165),@(612,397),@(788,530))) {
@@ -191,7 +193,8 @@ if ($EdgeProbe) {
     [RC6Desktop]::Zoom($App.Id,$false)
     [RC6Desktop]::Zoom($App.Id,$false,$true)
     $restored=@(Get-Content $log | Where-Object {$_ -match "pid=$($App.Id) edge-pointer-off$"})
-    if ($restored.Count -ne 2) {throw 'Expected pointer restoration for Esc and toggle'}
+    $minimum=if ($StartTest -eq 'candidate') {4} else {2}
+    if ($restored.Count -lt $minimum) {throw 'Missing pointer restoration for Start, Esc or toggle'}
     Write-Host 'PASS second shortcut restored 100% and released the pointer'
 }
 Stop-RC6 $App

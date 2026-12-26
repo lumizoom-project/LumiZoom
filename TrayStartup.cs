@@ -89,7 +89,7 @@ sealed partial class TrayContext
         if (exiting) return;
         string status = enabled ? L("aktywny") + " " + zoom + "%" :
             hotkeyReady ? HotkeyText(hotkeyModifiers, hotkeyKey) : L("Wybrany skrót jest zajęty.");
-        string text = "LumiZoom RC6.2 — " + status;
+        string text = "LumiZoom · Start test — " + status;
         tray.Text = text.Length <= 63 ? text : text.Substring(0, 62) + "…";
     }
 

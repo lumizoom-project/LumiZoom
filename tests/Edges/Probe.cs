@@ -7,6 +7,12 @@ internal static class Probe
     [DllImport("Magnification.dll")] static extern bool MagUninitialize();
     [DllImport("Magnification.dll")] static extern bool MagGetFullscreenTransform(out float z, out int x, out int y);
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr info);
+    [DllImport("user32.dll")] static extern IntPtr GetTopWindow(IntPtr parent);
+    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr window, uint cmd);
+    [StructLayout(LayoutKind.Sequential)] struct CursorInfo { public int size, flags; public IntPtr cursor; public Point position; }
+    [DllImport("user32.dll")] static extern bool GetCursorInfo(ref CursorInfo info);
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point p);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr FindWindow(string? cls, string title);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
@@ -25,7 +31,7 @@ internal static class Probe
         if(Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT")!="github-hosted" ||
            Environment.GetEnvironmentVariable("GITHUB_ACTIONS")!="true") return 2;
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
-        int pid=int.Parse(args.Single());
+        int pid=int.Parse(args[0]);
         var bounds=SystemInformation.VirtualScreen;
         Check(SystemInformation.MonitorCount==1 && bounds.Location==Point.Empty,"Need single display");
         int w=bounds.Width,h=bounds.Height;
@@ -75,8 +81,75 @@ internal static class Probe
             Move(w/2,h/2,true);
             Move(w*7/8,h/8,true);
             Console.WriteLine("PASS stationary edges, centre crossing, four corners and pointer hit tests");
+            if (args.Length > 1) TestStart(overlay, w, h, args[1]=="reference");
             return 0;
         } catch(Exception e) {Console.WriteLine(e);return 1;}
         finally {MagUninitialize();}
+    }
+
+    static int Rank(IntPtr hwnd)
+    {
+        int n=0;
+        for(var item=GetTopWindow(IntPtr.Zero);item!=IntPtr.Zero && n<1000;item=GetWindow(item,2),n++)
+            if(item==hwnd) return n;
+        return -1;
+    }
+
+    static void Win()
+    {
+        keybd_event(0x5B,0x5B,1,UIntPtr.Zero);
+        Thread.Sleep(60);
+        keybd_event(0x5B,0x5B,3,UIntPtr.Zero);
+    }
+
+    static string Host(IntPtr hwnd)
+    {
+        GetWindowThreadProcessId(hwnd,out int id);
+        try { using var p=System.Diagnostics.Process.GetProcessById(id); return p.ProcessName; }
+        catch {return "unknown";}
+    }
+
+    static void TestStart(IntPtr overlay,int w,int h,bool reference)
+    {
+        for(int round=0;round<2;round++)
+        {
+            int x=w/3,y=h/3;
+            Check(SetCursorPos(x,y),"Position failed");
+            Pump(400);
+            Check(IsWindowVisible(overlay),"Arrow missing before Start");
+            Win();
+            for(int i=0;i<60 && Host(GetForegroundWindow())!="StartMenuExperienceHost";i++) Pump(120);
+            Pump(500);
+            var start=GetForegroundWindow();
+            Console.WriteLine($"Start foreground {Host(start)}; z-order Start={Rank(start)} arrow={Rank(overlay)}");
+            Check(Host(start)=="StartMenuExperienceHost","No Start foreground");
+            try
+            {
+                for(int step=0;step<3;step++)
+                {
+                    if(step>0) {
+                        x=w*(step+1)/5; y=h*(step+1)/5;
+                        Check(SetCursorPos(x,y),"Move failed"); Pump(300);
+                    }
+                    var state=new CursorInfo{size=Marshal.SizeOf<CursorInfo>()};
+                    Check(GetCursorInfo(ref state),"Cannot read pointer");
+                    Check(MagGetFullscreenTransform(out var z,out var ox,out var oy),"Transform readback failed");
+                    bool drawn=IsWindowVisible(overlay);
+                    Console.WriteLine($"Start round={round} step={step} pointer={state.position} flags={state.flags} arrow={drawn} scale={z} offset={ox},{oy}");
+                    Check(z==2 && Cursor.Position==new Point(x,y),"Zoom or real cursor changed");
+                    if(reference) Check(drawn,"Missing baseline overlay");
+                    else {
+                        Check(!drawn && (state.flags & 1)!=0 && state.cursor!=IntPtr.Zero,"Native pointer unavailable");
+                        Check(Math.Abs(ox-x/2.0)<=1 && Math.Abs(oy-y/2.0)<=1,"Wrong offset for system cursor");
+                    }
+                }
+            }
+            finally { if(Host(GetForegroundWindow())=="StartMenuExperienceHost") Win(); }
+            Pump(1200);
+            Check(IsWindowVisible(overlay),"Arrow missing after Start");
+            Check(MagGetFullscreenTransform(out var after,out var ax,out var ay) && after==2 &&
+                  ax==x-(w+2)/4 && ay==y-(h+2)/4,"Stable edges not restored");
+        }
+        Console.WriteLine(reference?"PASS baseline retained the drawn arrow under Start":"PASS native fallback with stationary and moving mouse in Start, restored edge tracking twice");
     }
 }

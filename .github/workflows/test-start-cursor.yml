@@ -1,0 +1,67 @@
+name: Check the native mouse pointer in Start
+on:
+  push:
+    branches: [test/rc62-start-cursor]
+permissions:
+  contents: read
+jobs:
+  start:
+    name: Start menu (${{ matrix.mode }})
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [reference, candidate]
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          dotnet-version: '10.0.405'
+      - name: Compile the observer and trial
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') {throw 'Expected isolated runner'}
+          $os=Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+          Write-Host "OS $($os.ProductName) $($os.CurrentBuild).$($os.UBR)"
+          @{sdk=@{version='10.0.405';rollForward='disable'}} | ConvertTo-Json | Set-Content global.json
+          dotnet build tests/Edges/Probe.csproj -c Release -o "$env:RUNNER_TEMP\edge-probe"
+          if ($LASTEXITCODE) {throw 'Probe failed to build'}
+          if ('${{ matrix.mode }}' -eq 'candidate') {
+            dotnet publish LumiZoom.csproj -c Release -r win-x64 --self-contained true -p:SourceRevisionId=$env:GITHUB_SHA -o "$env:RUNNER_TEMP\app"
+            if ($LASTEXITCODE) {throw 'Preview failed to build'}
+          }
+      - name: Fetch RC6.2 source
+        if: matrix.mode == 'reference'
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: bb231b78e5d360cbd59c1058c748a910708254af
+          path: reference
+      - name: Open Windows Start twice during magnification without clicking in it
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $mode='${{ matrix.mode }}'
+          $exe="$env:RUNNER_TEMP\app\LumiZoom.exe"
+          $log="$env:LOCALAPPDATA\LumiZoom\StartTest"
+          if ($mode -eq 'reference') {
+            dotnet publish reference/LumiZoom.csproj -c Release -r win-x64 --self-contained true -p:SourceRevisionId=bb231b78e5d360cbd59c1058c748a910708254af -o "$env:RUNNER_TEMP\app"
+            if ($LASTEXITCODE) {throw 'Reference failed to build'}
+            if ((Get-FileHash $exe).Hash -ne '1E6B02311D51D3F435100675B8EAA5CCAB8BB43A579B6614E3BF358A71CF723C') {throw 'Wrong reference'}
+            $log="$env:LOCALAPPDATA\LumiZoom\RC6"
+          }
+          Write-Host "EXE SHA256 $((Get-FileHash $exe).Hash)"
+          $app=Start-Process -FilePath $exe -PassThru
+          try {
+            Start-Sleep -Seconds 6
+            & ./packaging/Test-Desktop.ps1 -App $app -ExpectedExe $exe -LogFolder $log -StartTest $mode
+          } finally {
+            if (Test-Path "$log\startup.log") {Get-Content "$log\startup.log" -Tail 35}
+            if ('RC6Desktop' -as [type]) {
+              Get-Process LumiZoom -ErrorAction SilentlyContinue | Where-Object Path -eq $exe | ForEach-Object {[RC6Desktop]::Stop($_.Id)}
+            }
+          }

@@ -13,6 +13,7 @@ sealed partial class TrayContext
     int lastX, lastY;
     float lastScale = 1;
     ZoomPointer? edgePointer;
+    readonly ShellPointer shellPointer = new();
     bool edgeUnavailable;
 
     void OnHotkey(int id)
@@ -79,7 +80,8 @@ sealed partial class TrayContext
         // A single display can use a stationary viewport at the edges. Retain
         // the system pointer and the RC6.1 mapping across multiple monitors.
         const int MonitorCount = 80;
-        bool centered = !edgeUnavailable && level > 1f && Native.GetSystemMetrics(MonitorCount) == 1;
+        bool centered = !edgeUnavailable && level > 1f && Native.GetSystemMetrics(MonitorCount) == 1
+                        && !shellPointer.UseNative(p.X, p.Y);
         if (centered)
         {
             edgePointer ??= new ZoomPointer();
