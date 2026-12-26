@@ -5,7 +5,8 @@ param(
     [Parameter(Mandatory)] [string]$ExpectedExe,
     [Parameter(Mandatory)] [string]$LogFolder,
     [string]$Aumid,
-    [string]$EdgeProbe
+    [string]$EdgeProbe,
+    [switch]$EdgeBaseline
 )
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or
@@ -119,14 +120,24 @@ public static class RC6Desktop {
             if(px>=0 && (Math.Abs(x-px*0.5)>1 || Math.Abs(y-py*0.5)>1)) throw new Exception("Offset mismatch");
         } finally { MagUninitialize(); }
     }
-    public static void Zoom(int id,bool escape) {
+    [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
+    public static void OriginalEdges() {
+        int h=GetSystemMetrics(1);
+        Console.WriteLine($"Reference desktop {GetSystemMetrics(0)} x {h}");
+        Scale(2,0,h-1);
+        Scale(2,35,h-46);
+        Scale(2,35,h-75);
+        Scale(2,35,h/2+(h+2)/4);
+        Scale(2,35,h/2+(h+2)/4-1);
+    }
+    public static void Zoom(int id,bool escape,bool toggleOff=false) {
         RequireTray(id);
         byte[] keys=escape?new byte[]{0x1B}:new byte[]{0x11,0x12,0x10,0x39};
         foreach (byte k in keys) keybd_event(k,0,0,UIntPtr.Zero);
         Thread.Sleep(45);
         for(int i=keys.Length-1;i>=0;i--)keybd_event(keys[i],0,2,UIntPtr.Zero);
         Thread.Sleep(600);
-        Scale(escape?1:2);
+        Scale(escape||toggleOff?1:2);
     }
 }
 '@
@@ -163,7 +174,9 @@ Assert-RC6Log $App.Id 'first-run'
 Assert-RC6Log $App.Id 'settings-visible'
 Assert-RC6Log $App.Id 'settings-closed'
 [RC6Desktop]::Zoom($App.Id,$false)
-if ($EdgeProbe) {
+if ($EdgeBaseline) {
+    [RC6Desktop]::OriginalEdges()
+} elseif ($EdgeProbe) {
     Assert-RC6Log $App.Id 'edge-pointer-on'
     & dotnet $EdgeProbe $App.Id
     if ($LASTEXITCODE) {throw 'Edge tracking test failed'}
@@ -173,7 +186,14 @@ if ($EdgeProbe) {
     }
 }
 [RC6Desktop]::Zoom($App.Id,$true)
-if ($EdgeProbe) { Assert-RC6Log $App.Id 'edge-pointer-off' }
+if ($EdgeProbe) {
+    Assert-RC6Log $App.Id 'edge-pointer-off'
+    [RC6Desktop]::Zoom($App.Id,$false)
+    [RC6Desktop]::Zoom($App.Id,$false,$true)
+    $restored=@(Get-Content $log | Where-Object {$_ -match "pid=$($App.Id) edge-pointer-off$"})
+    if ($restored.Count -ne 2) {throw 'Expected pointer restoration for Esc and toggle'}
+    Write-Host 'PASS second shortcut restored 100% and released the pointer'
+}
 Stop-RC6 $App
 Assert-RC6Log $App.Id 'exit'
 Request-RC6Launch

@@ -49,3 +49,23 @@ jobs:
               Get-Process LumiZoom -ErrorAction SilentlyContinue | Where-Object Path -eq $exe | ForEach-Object {[RC6Desktop]::Stop($_.Id)}
             }
           }
+      - name: Fetch the unmodified RC6.1 source for the same desktop
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: a3970904bdd1be47d3e895574dead0dc285d5bde
+          path: reference
+      - name: Reproduce immediate panning with the RC6.1 release binary
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $revision='a3970904bdd1be47d3e895574dead0dc285d5bde'
+          dotnet publish reference/LumiZoom.csproj -c Release -r win-x64 --self-contained true -p:SourceRevisionId=$revision -o "$env:RUNNER_TEMP\rc61"
+          if ($LASTEXITCODE) {throw 'Reference build failed'}
+          $exe="$env:RUNNER_TEMP\rc61\LumiZoom.exe"
+          $digest=(Get-FileHash $exe).Hash
+          Write-Host "Reference SHA256 $digest"
+          if ($digest -ne 'DDFC841A3D3174AD6514E3173BC29C0A1F96860E8E7F4DC0EFDA0D50B75F237E') {throw 'Not the RC6.1 release executable'}
+          $app=Start-Process -FilePath $exe -PassThru
+          Start-Sleep -Seconds 6
+          & ./packaging/Test-Desktop.ps1 -App $app -ExpectedExe $exe -LogFolder "$env:LOCALAPPDATA\LumiZoom\RC6" -EdgeBaseline
