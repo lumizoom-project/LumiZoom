@@ -6,79 +6,53 @@
 
 **Polski** · [English](README.md)
 
-LumiZoom to bezpłatna lupa ekranowa typu live zoom dla systemu Windows, udostępniana jako otwarte oprogramowanie. Powstała przede wszystkim z myślą o osobach niedowidzących i starszych użytkownikach komputera, którzy potrzebują prostego powiększania całego pulpitu bez stale widocznego okna lupy.
+LumiZoom to bezpłatna lupa ekranowa dla Windows. Jednym skrótem powiększysz cały pulpit, przeczytasz drobny tekst pod kursorem i wrócisz do poprzedniego widoku. Program powstał z myślą o osobach słabowidzących i starszych użytkownikach komputerów.
 
-## Lupa ekranowa stworzona z myślą o codziennej dostępności
+**[Pobierz LumiZoom RC6.1 dla Windows x64](https://github.com/lumizoom-project/LumiZoom/releases/download/v1.0.0-rc.6.1/LumiZoom-RC6.1-Setup-x64.exe)** · [Informacje o wydaniu](https://github.com/lumizoom-project/LumiZoom/releases/tag/v1.0.0-rc.6.1) · [Suma SHA-256](https://github.com/lumizoom-project/LumiZoom/releases/download/v1.0.0-rc.6.1/SHA256SUMS.txt)
 
-Niektóre narzędzia do powiększania ekranu są projektowane głównie z myślą o prezentacjach. Podczas codziennej pracy menu Windows może zostać powiększone drugi raz, przez co staje się trudne do odczytania i obsługi. LumiZoom powstał z myślą o osobach niedowidzących, które potrzebują wygodnej lupy do pracy przy komputerze. Zapewnia spójne powiększenie pulpitu, tak aby menu Start i pozostałe menu systemowe pozostawały czytelne.
+Wydanie przedpremierowe **1.0.0.16** dla Windows 10 od wersji 1809 i Windows 11. Instalator zawiera środowisko .NET. Instaluje program na koncie bieżącego użytkownika bez uprawnień administratora, UIAccess i dodawania certyfikatów.
 
-## Najważniejsze możliwości
+Przed aktualizacją kliknij prawym przyciskiem ikonę LumiZoom obok zegara i wybierz **Zamknij**. Zainstaluj RC6.1 w miejsce RC6. Zachowasz zapisane skróty i profile RC6.
 
-- płynne włączanie i wyłączanie powiększenia całego ekranu;
-- ustalany poziom powiększenia;
-- śledzenie kursora z opcją utrzymywania go na środku;
-- regulowana szybkość śledzenia i czas animacji;
-- opcjonalne kolorowe podświetlenie kursora z wyborem koloru i przezroczystości;
-- zmieniany globalny skrót klawiaturowy;
-- motyw jasny, ciemny albo zgodny z systemem;
-- trzy wielkości czcionki interfejsu;
-- wielojęzyczny interfejs;
-- obsługa z zasobnika systemowego i domyślnie włączony autostart;
-- awaryjne wyłączenie powiększenia klawiszem `Esc`;
-- zabezpieczenie przed uruchomieniem kilku kopii programu.
+## LumiZoom RC6 w działaniu
 
-## Zrzuty ekranu
+https://github.com/user-attachments/assets/b8b04b4b-bf0e-4753-a0a7-08c70d930c16
 
-Poniższe zrzuty pokazują angielską wersję okna ustawień — skupiają się na aplikacji, a nie na całym pulpicie.
+**25 sekund · [English](README.md#see-lumizoom-rc6-in-action) · [Wydanie RC6.1](https://github.com/lumizoom-project/LumiZoom/releases/tag/v1.0.0-rc.6.1)**
 
-<p align="center">
-  <img src="store-listing/en-US/1366px/01-main.png" alt="Główne ustawienia powiększenia" width="48%">
-  <img src="store-listing/en-US/1366px/02-cursor.png" alt="Ustawienia podświetlania kursora" width="48%">
-</p>
-<p align="center">
-  <img src="store-listing/en-US/1366px/03-program.png" alt="Ustawienia programu i uruchamiania" width="48%">
-  <img src="store-listing/en-US/1366px/04-appearance.png" alt="Ustawienia wyglądu" width="48%">
-</p>
-<p align="center">
-  <img src="store-listing/en-US/1366px/05-about.png" alt="Informacje o LumiZoom" width="48%">
-</p>
+Pulpit powiększa się do 200%. Kiedy przesuwasz kursor między zdjęciami, obraz podąża za nim. Ponowne naciśnięcie tego samego skrótu przywraca widok całego pulpitu. W filmie zobaczysz też, jak podświetlić kursor i przełączyć motyw z jasnego na ciemny.
 
-## Pobieranie
+Na potrzeby filmu ustawiliśmy **Ctrl + F8**. Domyślny skrót w RC6 to **Ctrl + Alt + Shift + 9**. Możesz go zmienić w zakładce **Sterowanie**.
 
-### [Pobierz najnowsze wydanie LumiZoom dla Windows 10/11 (64-bit)](https://github.com/lumizoom-project/LumiZoom/releases/latest)
+## Jak włączyć autostart
 
-Zalecany instalator jest samowystarczalny i nie wymaga osobnej instalacji .NET.
+1. Otwórz LumiZoom z menu Start. Jeśli ikona jest już obok zegara, kliknij ją prawym przyciskiem i wybierz **Opcje…**.
+2. W sekcji **Sterowanie** włącz **Uruchamiaj razem z Windows** i kliknij **Zapisz**.
+3. Po kolejnym zalogowaniu ikona pojawi się obok zegara. Pulpit pozostanie w zwykłej skali, dopóki nie użyjesz skrótu.
 
-- [Pobierz instalator Windows (RC2, 64-bit)](https://github.com/lumizoom-project/LumiZoom/releases/download/v1.0.0-rc.2/LumiZoom-1.0-RC2-Setup.exe)
-- [Wszystkie wydania i starsze wersje](https://github.com/lumizoom-project/LumiZoom/releases)
-- [Sumy kontrolne SHA-256](dist/SHA256SUMS.txt)
+Autostart jest domyślnie wyłączony. Aby go wyłączyć, przestaw przełącznik z powrotem i kliknij **Zapisz**. **Anuluj** pozostawia poprzednie ustawienie. Jeśli Windows blokuje start, sprawdź **Ustawienia → Aplikacje → Autostart**.
 
-Windows może ostrzegać przed wczesnymi wydaniami bez publicznie zaufanego podpisu. Instalator tworzy lokalnie zaufany certyfikat wymagany przez Windows UIAccess, dzięki czemu kliknięcia myszy są poprawnie mapowane podczas powiększenia.
+![Sterowanie w RC6.1 z wyłączonym przełącznikiem Uruchamiaj razem z Windows](docs/rc6/controls-pl.png)
 
-## Polityka podpisywania kodu
+## Przydatne funkcje
 
-Wydania są budowane z kodu źródłowego i skryptów budowania znajdujących się w tym repozytorium. Tagi wydań i sumy kontrolne publikujemy na GitHubie. Do czasu uzyskania publicznie zaufanego certyfikatu podpisu Windows może wyświetlać ostrzeżenie SmartScreen dla pobranych instalatorów. LumiZoom nie wymaga wyłączania zabezpieczeń Windows. Pytania dotyczące podpisu można zgłaszać w [GitHub Issues](https://github.com/lumizoom-project/LumiZoom/issues).
+- Domyślne powiększenie to 200%. Skrót **Ctrl + Alt + Shift + 9** przełącza widok w obie strony. **Esc** natychmiast kończy powiększenie.
+- Do zmiany skali możesz przypisać kółko lub przyciski myszy. Własne profile znajdziesz w menu ikony obok zegara.
+- Dostosuj kolor i przezroczystość podświetlenia kursora, motyw oraz rozmiar tekstu. Interfejs jest dostępny w ośmiu językach.
 
-## Wymagania
+RC6.1 jest przeznaczony do obsługi myszą i klawiaturą. Powiększenie zmienia obraz, a fizyczny obszar kliknięcia pozostaje tej samej wielkości. Obsługa dotyku i pióra pozostaje poza zakresem tej wersji.
 
-- Windows 10 lub Windows 11, 64-bit;
-- uprawnienia administratora podczas instalacji.
+## Pobieranie i podpis
 
-Instalator jest samowystarczalny i nie wymaga osobnej instalacji środowiska .NET.
+Instalator jest niepodpisany. Windows może wyświetlić ostrzeżenie SmartScreen. Pozostaw zabezpieczenia systemu włączone. Pobieraj pliki ze [strony wydań](https://github.com/lumizoom-project/LumiZoom/releases). Sumę pliku możesz sprawdzić w PowerShell poleceniem `Get-FileHash .\LumiZoom-RC6.1-Setup-x64.exe -Algorithm SHA256` i porównać z [SHA256SUMS.txt](https://github.com/lumizoom-project/LumiZoom/releases/download/v1.0.0-rc.6.1/SHA256SUMS.txt).
 
-Windows 7 nie jest obsługiwany przez obecną platformę aplikacji i używany interfejs powiększania wejścia.
+[Historia zmian](CHANGELOG.md) · [Poprzednie wydanie RC6](https://github.com/lumizoom-project/LumiZoom/releases/tag/v1.0.0-rc.6) · [Zgłoś problem](https://github.com/lumizoom-project/LumiZoom/issues)
 
-## Domyślny skrót
+## Budowanie wersji RC6.1
 
-`Ctrl + Alt + Shift + 9`
-
-Można go zmienić w **Ustawienia → Główna**.
-
-## Budowanie ze źródeł
-
-1. Zainstaluj .NET 8 SDK.
-2. Uruchom `dotnet publish LumiZoom.csproj -c Release -r win-x64 --self-contained true`.
-3. Aby zbudować instalator Windows, zainstaluj Inno Setup 6 i skompiluj `LumiZoom.iss`.
+1. Pobierz [kod oznaczony tagiem v1.0.0-rc.6.1](https://github.com/lumizoom-project/LumiZoom/tree/v1.0.0-rc.6.1). Użyj .NET SDK 10.0.405, PowerShell 7 i Inno Setup 7.1.1 x64.
+2. Uruchom `dotnet publish LumiZoom.csproj -c Release -r win-x64 --self-contained true -o app-publish`.
+3. Skorzystaj ze skryptu `packaging/rc6-setup/Build-Setup.ps1` zgodnie z [procedurą w GitHub Actions](https://github.com/lumizoom-project/LumiZoom/blob/v1.0.0-rc.6.1/.github/workflows/rc6-setup-test.yml). Skrypt `LumiZoom.iss` w katalogu głównym dotyczy starszej wersji.
 
 ## Prywatność
 
@@ -86,8 +60,7 @@ LumiZoom nie zawiera telemetrii, analityki, reklam ani obowiązkowych kont inter
 
 ## Autor i kontakt
 
-Autor: **Łukasz Kuczek**.  
-Kontakt: [lumizoom.project@gmail.com](mailto:lumizoom.project@gmail.com)
+**Łukasz Kuczek** · [lumizoom.project@gmail.com](mailto:lumizoom.project@gmail.com)
 
 ## Licencja
 

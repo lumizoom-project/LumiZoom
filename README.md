@@ -6,79 +6,53 @@
 
 [Polski](README.pl.md) · **English**
 
-LumiZoom is a free, open-source live screen magnifier for Windows. It is designed primarily for people with low vision and older computer users who need a simple, comfortable way to magnify the whole desktop without a permanent magnifier window.
+LumiZoom is a free, open-source screen magnifier for Windows. Use one shortcut to zoom in, read small text under the pointer and return to the whole desktop. It is designed for people with low vision and older computer users.
 
-## A screen magnifier made for everyday accessibility
+**[Download LumiZoom RC6.1 for Windows x64](https://github.com/lumizoom-project/LumiZoom/releases/download/v1.0.0-rc.6.1/LumiZoom-RC6.1-Setup-x64.exe)** · [Release notes](https://github.com/lumizoom-project/LumiZoom/releases/tag/v1.0.0-rc.6.1) · [SHA-256 checksum](https://github.com/lumizoom-project/LumiZoom/releases/download/v1.0.0-rc.6.1/SHA256SUMS.txt)
 
-Some screen-zoom tools are built mainly for presentations. During everyday use, Windows menus can sometimes be magnified a second time, making them difficult to read and use. LumiZoom was created for people with low vision who need a comfortable magnifier for working at the computer. It keeps desktop magnification consistent so the Start menu and other Windows menus remain readable.
+Pre-release **1.0.0.16** supports Windows 10 version 1809 or later and Windows 11. Setup includes .NET and installs for the current user without administrator access, UIAccess or certificate installation.
 
-## Highlights
+Before updating, right-click the LumiZoom tray icon and choose **Close**. Install RC6.1 over RC6 to keep your saved RC6 shortcuts and profiles.
 
-- smooth full-screen zoom in and zoom out;
-- configurable fixed zoom level;
-- mouse pointer tracking with optional centre lock;
-- configurable tracking speed and animation duration;
-- optional coloured cursor highlight with adjustable colour and opacity;
-- configurable global keyboard shortcut;
-- light, dark and system themes;
-- three interface font sizes;
-- multilingual interface;
-- tray icon operation and Windows startup enabled by default;
-- emergency `Esc` key to leave magnification;
-- single-instance protection.
+## See LumiZoom RC6 in action
 
-## Screenshots
+https://github.com/user-attachments/assets/5c4e4523-5c1e-471f-ba87-10e46dfc2ab6
 
-The screenshots show the English settings window; they focus on the app itself, not the full desktop.
+**25 seconds · [Polski](README.pl.md#lumizoom-rc6-w-działaniu) · [RC6.1 release](https://github.com/lumizoom-project/LumiZoom/releases/tag/v1.0.0-rc.6.1)**
 
-<p align="center">
-  <img src="store-listing/en-US/1366px/01-main.png" alt="Main magnification settings" width="48%">
-  <img src="store-listing/en-US/1366px/02-cursor.png" alt="Cursor highlighting settings" width="48%">
-</p>
-<p align="center">
-  <img src="store-listing/en-US/1366px/03-program.png" alt="Startup and program settings" width="48%">
-  <img src="store-listing/en-US/1366px/04-appearance.png" alt="Appearance settings" width="48%">
-</p>
-<p align="center">
-  <img src="store-listing/en-US/1366px/05-about.png" alt="About LumiZoom" width="48%">
-</p>
+The desktop zooms to 200% and follows the pointer across a folder of photos. Pressing the same shortcut again brings the whole desktop back into view. The video also shows how to highlight the pointer and switch between light and dark themes.
 
-## Download
+The video uses a custom **Ctrl + F8** shortcut. RC6 starts with **Ctrl + Alt + Shift + 9**. You can change it in **Controls**.
 
-### [Download the latest LumiZoom release for Windows 10/11 (64-bit)](https://github.com/lumizoom-project/LumiZoom/releases/latest)
+## Start with Windows
 
-The recommended installer is self-contained and does not require .NET to be installed separately.
+1. Open LumiZoom from the Start menu. If it is already running, right-click its tray icon and choose **Settings…**.
+2. Go to **Controls**, turn on **Start with Windows** and select **Save**.
+3. At the next sign-in, look for the tray icon. The desktop stays at its normal scale until you press the shortcut.
 
-- [Download Windows installer (RC2, 64-bit)](https://github.com/lumizoom-project/LumiZoom/releases/download/v1.0.0-rc.2/LumiZoom-1.0-RC2-Setup.exe)
-- [All releases and older versions](https://github.com/lumizoom-project/LumiZoom/releases)
-- [SHA-256 checksums](dist/SHA256SUMS.txt)
+Startup is off by default. To turn it off again, switch it back and select **Save**. **Cancel** keeps the previous setting. If Windows blocks startup, check **Settings → Apps → Startup**.
 
-Windows may display a warning for early unsigned/publicly untrusted releases. The installer creates a local trusted certificate required by Windows UIAccess so mouse clicks remain correctly mapped while zoomed.
+![RC6.1 Controls with the Start with Windows switch off](docs/rc6/controls-en.png)
 
-## Code signing policy
+## Everyday controls
 
-Release artifacts are built from the source code and build scripts in this repository. Release tags and checksums are published on GitHub. Until a publicly trusted signing certificate is available, Windows may show a SmartScreen warning for downloaded installers. LumiZoom does not ask users to disable Windows security features. Signing-related questions can be raised in [GitHub Issues](https://github.com/lumizoom-project/LumiZoom/issues).
+- Zoom starts at 200%. Press **Ctrl + Alt + Shift + 9** to toggle it or **Esc** to return immediately to the full desktop.
+- Assign the mouse wheel or mouse buttons to adjust magnification. Choose saved profiles from the tray menu.
+- Choose a pointer highlight colour and opacity, a theme and a text size. The interface supports eight languages.
 
-## System requirements
+RC6.1 is designed for mouse and keyboard input. Zoom enlarges the image while physical click targets keep their original size. Touch and pen input are unsupported.
 
-- Windows 10 or Windows 11, 64-bit;
-- administrator permission during installation.
+## Download and code signing
 
-The installer is self-contained and does not require a separate .NET installation.
+The installer is unsigned. Windows may show a SmartScreen warning. Keep Windows security protections enabled. Download from [GitHub Releases](https://github.com/lumizoom-project/LumiZoom/releases). In PowerShell, run `Get-FileHash .\LumiZoom-RC6.1-Setup-x64.exe -Algorithm SHA256` and compare the result with [SHA256SUMS.txt](https://github.com/lumizoom-project/LumiZoom/releases/download/v1.0.0-rc.6.1/SHA256SUMS.txt).
 
-Windows 7 is not supported by the current application platform and magnification input API.
+[Changelog](CHANGELOG.md) · [Previous RC6 release](https://github.com/lumizoom-project/LumiZoom/releases/tag/v1.0.0-rc.6) · [Report an issue](https://github.com/lumizoom-project/LumiZoom/issues)
 
-## Default shortcut
+## Building RC6.1
 
-`Ctrl + Alt + Shift + 9`
-
-You can change it in **Settings → Main**.
-
-## Building
-
-1. Install the .NET 8 SDK.
-2. Run `dotnet publish LumiZoom.csproj -c Release -r win-x64 --self-contained true`.
-3. To build the Windows installer, install Inno Setup 6 and compile `LumiZoom.iss`.
+1. Check out [the v1.0.0-rc.6.1 source](https://github.com/lumizoom-project/LumiZoom/tree/v1.0.0-rc.6.1). Use .NET SDK 10.0.405, PowerShell 7 and Inno Setup 7.1.1 x64.
+2. Run `dotnet publish LumiZoom.csproj -c Release -r win-x64 --self-contained true -o app-publish`.
+3. Use `packaging/rc6-setup/Build-Setup.ps1` as shown in the [GitHub Actions workflow](https://github.com/lumizoom-project/LumiZoom/blob/v1.0.0-rc.6.1/.github/workflows/rc6-setup-test.yml). The root `LumiZoom.iss` belongs to an older release.
 
 ## Privacy
 
@@ -86,8 +60,7 @@ LumiZoom has no telemetry, analytics, advertisements or online account requireme
 
 ## Author and contact
 
-Created by **Łukasz Kuczek**.  
-Contact: [lumizoom.project@gmail.com](mailto:lumizoom.project@gmail.com)
+**Łukasz Kuczek** · [lumizoom.project@gmail.com](mailto:lumizoom.project@gmail.com)
 
 ## License
 

@@ -1,5 +1,48 @@
 # Changelog / Historia zmian
 
+## [1.0.0 RC6.1](https://github.com/lumizoom-project/LumiZoom/releases/tag/v1.0.0-rc.6.1) · 1.0.0.16
+
+### English
+
+- Restored **Controls → Start with Windows**. It is off by default. Only **Save** applies the change.
+- Setup keeps the RC6 profile and shortcut. The uninstaller removes the startup entry only when it points to this installation.
+
+### Polski
+
+- Wróciła opcja **Sterowanie → Uruchamiaj razem z Windows**. Domyślnie jest wyłączona. Zmiana obowiązuje po wybraniu **Zapisz**.
+- Aktualizacja zachowuje profil i skrót z RC6. Deinstalator usuwa wpis autostartu tylko wtedy, gdy wskazuje na tę instalację.
+
+## [1.0.0 RC6](https://github.com/lumizoom-project/LumiZoom/releases/tag/v1.0.0-rc.6) · 1.0.0.14
+
+- Redesigned settings, cursor-anchored zoom and a per-user installer without UIAccess or certificate installation.
+- Odświeżone ustawienia, powiększenie podążające za kursorem i instalacja dla bieżącego użytkownika bez UIAccess i dodawania certyfikatów.
+
+## [1.0.0 RC5](https://github.com/lumizoom-project/LumiZoom/releases/tag/v1.0.0-rc.5) — 2026-12-12
+
+### English
+
+- Translated the remaining Appearance controls and improved the settings layout for longer labels.
+- Added optional zoom-in and zoom-out shortcuts using keyboard modifiers with the mouse wheel or mouse buttons while magnification is active.
+- Moved saved profiles to the top of the right-click tray menu.
+- The installer asks for separate consent before adding a certificate generated on the local PC for UIAccess.
+
+### Polski
+
+- Uzupełniono tłumaczenia przycisków w sekcji Wygląd i poprawiono układ ustawień przy dłuższych napisach.
+- Dodano opcjonalne skróty przybliżania i oddalania: klawisze modyfikujące z kółkiem lub przyciskami myszy, gdy lupa jest włączona.
+- Zapisane profile przeniesiono na górę menu ikony LumiZoom w zasobniku.
+- Instalator osobno pyta o zgodę na dodanie certyfikatu tworzonego na danym komputerze dla UIAccess.
+
+## [1.0.0 RC4](https://github.com/lumizoom-project/LumiZoom/releases/tag/v1.0.0-rc.4)
+
+### English
+
+- Introduced named zoom profiles, with saving and deletion in Settings and direct selection from the tray menu.
+
+### Polski
+
+- Dodano nazwane profile powiększenia, zapisywanie i usuwanie w ustawieniach oraz wybór w menu ikony LumiZoom.
+
 ## 1.0.0 RC2 — 2026-09-11
 
 ### English
