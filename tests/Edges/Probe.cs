@@ -1,5 +1,4 @@
 using System.IO;
-using UIA=System.Windows.Automation;
 using System.Runtime.InteropServices;
 
 // Interactive integration probe. Never run on a personal desktop.
@@ -79,6 +78,7 @@ internal static class Probe
                 Bounds=bounds,ShowInTaskbar=false,BackColor=Color.Navy };
             Point? received=null;
             target.MouseDown+=(_,e)=>received=target.PointToScreen(e.Location);
+            target.Paint+=(_,e)=>e.Graphics.FillRectangle(Brushes.Cyan,w/8,h/8,18,18);
             target.Show();
             Pump(300);
             var overlay=FindWindow(null,"LumiZoom.EdgePointer");
@@ -113,6 +113,7 @@ internal static class Probe
             Move(w-1,0);
             Move(w-1,h-1);
             Move(0,0);
+            Calibrate(w,h);
             Move(w/8,h*7/8,true);
             Move(w/2,h/2,true);
             Move(w*7/8,h/8,true);
@@ -159,40 +160,71 @@ internal static class Probe
         return hosts.Contains("StartMenuExperienceHost");
     }
 
+    // On the disposable runner only. Identify the coordinate space exposed
+    // by screen capture with a synthetic marker before sampling menu hovers.
+    static bool capturedZoom;
+    static void Calibrate(int w,int h)
+    {
+        using var sample=new Bitmap(w,h);
+        using(var g=Graphics.FromImage(sample)) g.CopyFromScreen(0,0,0,0,sample.Size);
+        bool original=sample.GetPixel(w/8+3,h/8+3).ToArgb()==Color.Cyan.ToArgb();
+        bool scaled=sample.GetPixel(w/4+6,h/4+6).ToArgb()==Color.Cyan.ToArgb();
+        Console.WriteLine($"Frame calibration source={original} magnified={scaled}");
+        Check(original!=scaled,"Could not establish frame coordinates");
+        capturedZoom=scaled;
+    }
+
     static void CheckStartHover(int w,int h)
     {
-        // Find an actual menu control in the unscaled Windows accessibility
-        // tree. No names, screenshots or search text are logged or uploaded.
-        for(int row=1; row<=9; row++)
-        for(int col=1; col<=9; col++)
+        // Windows Server may expose only the root XAML surface to UIA.
+        // Look for a repeatable, reversible, local change around a point
+        // inside Start. No clicks, names, captures or image files are sent.
+        int[] Patch(int x,int y)
+        {
+            Check(MagGetFullscreenTransform(out var z,out var ox,out var oy) && z==2,"Lost zoom during hover");
+            int cx=capturedZoom?2*(x-ox):x,cy=capturedZoom?2*(y-oy):y;
+            using var bmp=new Bitmap(41,41);
+            using(var g=Graphics.FromImage(bmp))g.CopyFromScreen(cx-20,cy-20,0,0,bmp.Size);
+            var pixels=new List<int>();
+            for(int j=0;j<41;j+=2)
+            for(int i=0;i<41;i+=2)
+                if(i<15 || j<15) pixels.Add(bmp.GetPixel(i,j).ToArgb());
+            return pixels.ToArray();
+        }
+        static int Contrast(int a,int b)
+        {
+            var c=Color.FromArgb(a);var d=Color.FromArgb(b);
+            return Math.Max(Math.Abs(c.R-d.R),Math.Max(Math.Abs(c.G-d.G),Math.Abs(c.B-d.B)));
+        }
+        int tries=0,best=0;
+        foreach(int row in new[]{3,4,2,5,6,7,8,1,9})
+        foreach(int col in new[]{3,4,6,7,5,2,8,1,9})
         {
             int x=w*col/10,y=h*row/10;
             if(Host(WindowFromPoint(new Point(x,y)))!="StartMenuExperienceHost") continue;
-            try {
-                var node=UIA.AutomationElement.FromPoint(new System.Windows.Point(x,y));
-                for(int depth=0;depth<4 && node!=null;depth++,node=UIA.TreeWalker.ControlViewWalker.GetParent(node)){
-                    var type=node.Current.ControlType;
-                    if(type!=UIA.ControlType.ListItem && type!=UIA.ControlType.Button && type!=UIA.ControlType.MenuItem)continue;
-                    var r=node.Current.BoundingRectangle;
-                    if(r.IsEmpty || r.Width<18 || r.Height<16 || r.Width>360 || r.Height>170) continue;
-                    int cx=(int)(r.Left+r.Width/2),cy=(int)(r.Top+r.Height/2);
-                    if(cx<3 || cy<3 || cx>=w-3 || cy>=h-3 || Host(WindowFromPoint(new Point(cx,cy)))!="StartMenuExperienceHost")continue;
-                    MouseMove(cx,cy,w,h);
-                    var state=ReadCursor();
-                    var pt=new System.Windows.Point(state.position.X,state.position.Y);
-                    var hit=UIA.AutomationElement.FromPoint(pt);
-                    bool matched=false;
-                    for(int i=0;i<5 && hit!=null;i++,hit=UIA.TreeWalker.ControlViewWalker.GetParent(hit)){
-                        if(UIA.Automation.Compare(node,hit)){matched=true;break;}
-                    }
-                    if(!matched || !node.Current.BoundingRectangle.Contains(pt))continue;
-                    Check(MagGetFullscreenTransform(out var zoom,out var ox,out var oy) && zoom==2,"Lost zoom during hover");
-                    Console.WriteLine($"PASS Windows Start hit test at {pt.X},{pt.Y} in {type.ProgrammaticName} bounds={r} zoomed target={2*(cx-ox)},{2*(cy-oy)}");
-                    return;
-                }
-            }catch(UIA.ElementNotAvailableException){}
+            int awayX=x+(x<w/2?126:-126),awayY=y+(y<h/2?96:-96);
+            MouseMove(awayX,awayY,w,h);
+            var a=Patch(x,y);
+            MouseMove(x,y,w,h);
+            var b=Patch(x,y);
+            tries++;
+            if(Enumerable.Range(0,a.Length).Count(i=>Contrast(a[i],b[i])>=4)<32)continue;
+            MouseMove(awayX,awayY,w,h);
+            var c=Patch(x,y);
+            MouseMove(x,y,w,h);
+            var d=Patch(x,y);
+            int changed=Enumerable.Range(0,a.Length).Count(i=>Contrast(a[i],b[i])>=4 &&
+                Contrast(c[i],d[i])>=4 && Contrast(a[i],c[i])<=2 && Contrast(b[i],d[i])<=2);
+            best=Math.Max(changed,best);
+            if(changed<32)continue;
+            var state=ReadCursor();
+            Check(state.position==new Point(x,y) && IsStartFocus() &&
+                Host(WindowFromPoint(state.position))=="StartMenuExperienceHost","Hover point left Start");
+            Check(MagGetFullscreenTransform(out var scale,out var left,out var top) && scale==2,"Missing transform");
+            Console.WriteLine($"PASS Windows Start hover at {x},{y}, repeatable changed samples={changed}/{a.Length}, zoomed target={2*(x-left)},{2*(y-top)}, native flags={state.flags}, captured zoom={capturedZoom}");
+            return;
         }
-        throw new Exception("No accessible Start target verified");
+        throw new Exception($"No repeatable Start hover among {tries} points; best={best}");
     }
 
     static void TestStart(IntPtr overlay,int w,int h,bool reference)
