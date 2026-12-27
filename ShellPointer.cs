@@ -6,7 +6,7 @@ using System.Text;
 namespace LumiZoom;
 
 // Start and Search can be presented above ordinary topmost windows.
-// Use the real Windows pointer and its matching transform while they are open.
+// Use the real Windows pointer there. Keep viewport policy in CursorZoom.
 internal sealed class ShellPointer
 {
     [DllImport("user32.dll")] static extern nint GetForegroundWindow();

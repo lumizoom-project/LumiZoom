@@ -86,9 +86,8 @@ internal sealed class StartWithWindows : ILoginStartup
         return mode;
     }
 
-    // This portable trial must not replace the installed RC6 startup command.
-    public Task<LoginMode> ReadAsync() => Task.FromResult(LoginMode.Unavailable);
-    public Task<LoginMode> SetAsync(bool enable) => Task.FromResult(LoginMode.Unavailable);
+    public Task<LoginMode> ReadAsync() => ApplyAsync(null);
+    public Task<LoginMode> SetAsync(bool enable) => ApplyAsync(enable);
 }
 
 sealed partial class TrayContext

@@ -77,22 +77,22 @@ sealed partial class TrayContext
             return;
         }
 
-        // A single display can use a stationary viewport at the edges. Retain
-        // the system pointer and the RC6.1 mapping across multiple monitors.
+        // A shell popup can obscure our pointer window. Switch pointer
+        // rendering independently of the viewport, including the exit delay.
         const int MonitorCount = 80;
-        bool centered = !edgeUnavailable && level > 1f && Native.GetSystemMetrics(MonitorCount) == 1
-                        && !shellPointer.UseNative(p.X, p.Y);
-        if (centered)
+        bool centered = !edgeUnavailable && level > 1f && Native.GetSystemMetrics(MonitorCount) == 1;
+        bool drawPointer = centered && !shellPointer.UseNative(p.X, p.Y);
+        if (drawPointer)
         {
             edgePointer ??= new ZoomPointer();
             if (!edgePointer.Track(p.X, p.Y))
             {
-                centered = false;
+                centered = drawPointer = false;
                 edgeUnavailable = true;
                 StartupLog.Record("edge-pointer-unavailable");
             }
         }
-        if (!centered) edgePointer?.ReleasePointer();
+        if (!drawPointer) edgePointer?.ReleasePointer();
         int left = Native.GetSystemMetrics(VirtualX), top = Native.GetSystemMetrics(VirtualY);
         int x = centered ? CursorAnchor.CenteredOffset(p.X, left, width, level)
                          : CursorAnchor.Offset(p.X, left, width, level);

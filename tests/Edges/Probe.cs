@@ -1,3 +1,5 @@
+using System.IO;
+using UIA=System.Windows.Automation;
 using System.Runtime.InteropServices;
 
 // Interactive integration probe. Never run on a personal desktop.
@@ -157,53 +159,93 @@ internal static class Probe
         return hosts.Contains("StartMenuExperienceHost");
     }
 
+    static void CheckStartHover(int w,int h)
+    {
+        // Find an actual menu control in the unscaled Windows accessibility
+        // tree. No names, screenshots or search text are logged or uploaded.
+        for(int row=1; row<=9; row++)
+        for(int col=1; col<=9; col++)
+        {
+            int x=w*col/10,y=h*row/10;
+            if(Host(WindowFromPoint(new Point(x,y)))!="StartMenuExperienceHost") continue;
+            try {
+                var node=UIA.AutomationElement.FromPoint(new System.Windows.Point(x,y));
+                for(int depth=0;depth<4 && node!=null;depth++,node=UIA.TreeWalker.ControlViewWalker.GetParent(node)){
+                    var type=node.Current.ControlType;
+                    if(type!=UIA.ControlType.ListItem && type!=UIA.ControlType.Button && type!=UIA.ControlType.MenuItem)continue;
+                    var r=node.Current.BoundingRectangle;
+                    if(r.IsEmpty || r.Width<18 || r.Height<16 || r.Width>360 || r.Height>170) continue;
+                    int cx=(int)(r.Left+r.Width/2),cy=(int)(r.Top+r.Height/2);
+                    if(cx<3 || cy<3 || cx>=w-3 || cy>=h-3 || Host(WindowFromPoint(new Point(cx,cy)))!="StartMenuExperienceHost")continue;
+                    MouseMove(cx,cy,w,h);
+                    var state=ReadCursor();
+                    var pt=new System.Windows.Point(state.position.X,state.position.Y);
+                    var hit=UIA.AutomationElement.FromPoint(pt);
+                    bool matched=false;
+                    for(int i=0;i<5 && hit!=null;i++,hit=UIA.TreeWalker.ControlViewWalker.GetParent(hit)){
+                        if(UIA.Automation.Compare(node,hit)){matched=true;break;}
+                    }
+                    if(!matched || !node.Current.BoundingRectangle.Contains(pt))continue;
+                    Check(MagGetFullscreenTransform(out var zoom,out var ox,out var oy) && zoom==2,"Lost zoom during hover");
+                    Console.WriteLine($"PASS Windows Start hit test at {pt.X},{pt.Y} in {type.ProgrammaticName} bounds={r} zoomed target={2*(cx-ox)},{2*(cy-oy)}");
+                    return;
+                }
+            }catch(UIA.ElementNotAvailableException){}
+        }
+        throw new Exception("No accessible Start target verified");
+    }
+
     static void TestStart(IntPtr overlay,int w,int h,bool reference)
     {
         var control=File.ReadAllText(Path.Combine(Path.GetTempPath(),"start-control.txt")).Split(',').Select(int.Parse).ToArray();
+        int halfX=(w+2)/4,halfY=(h+2)/4;
         for(int round=0;round<2;round++)
         {
-            int x=w/3,y=h/3;
+            int x=round==0?8:w-9,y=round==0?8:h-9;
             MouseMove(x,y,w,h);
-            Pump(400);
             Check(IsWindowVisible(overlay),"Arrow missing before Start");
+            Check(MagGetFullscreenTransform(out var beforeScale,out var bx,out var by) && beforeScale==2,"No zoom before menu");
             Win();
             for(int i=0;i<60 && !IsStartFocus();i++) Pump(120);
             Pump(1600);
-            var start=GetForegroundWindow();
-            Console.WriteLine($"Start foreground {Host(start)}; z-order Start={Rank(start)} arrow={Rank(overlay)}");
             Check(IsStartFocus() && StartSurface(w,h),"Start menu body not confirmed");
             try
             {
-                for(int step=0;step<3;step++)
-                {
-                    if(step>0) {
-                        x=w*(step+1)/5; y=h*(step+1)/5;
-                        MouseMove(x,y,w,h);
-                    }
+                void Sample(int px,int py,bool stationary=false) {
+                    if(!stationary) MouseMove(px,py,w,h);
+                    x=px;y=py;
                     var state=ReadCursor();
                     Check(MagGetFullscreenTransform(out var z,out var ox,out var oy),"Transform readback failed");
-                    bool drawn=IsWindowVisible(overlay);
-                    Console.WriteLine($"Start round={round} step={step} pointer={state.position} flags={state.flags} arrow={drawn} scale={z} offset={ox},{oy}");
-                    Check(z==2 && Cursor.Position==new Point(x,y),"Zoom or real cursor changed");
-                    if(reference) Check(drawn,"Missing baseline overlay");
+                    Check(z==2 && Cursor.Position==new Point(x,y) && state.position==Cursor.Position,"Mouse or scale changed");
+                    Check(IsStartFocus() && !IsWindowVisible(overlay),"Shell pointer fallback lost");
+                    if ((state.flags & 1)!=0) Check(state.cursor!=IntPtr.Zero,"No native cursor handle");
+                    else Check(state.flags==2 && control[stationary?0:1]==2,"Cursor suppressed only with zoom");
+                    int tx=Math.Clamp(x-halfX,0,w/2),ty=Math.Clamp(y-halfY,0,h/2);
+                    Console.WriteLine($"Start {round} at {x},{y} flags={state.flags} offset={ox},{oy} expected centered={tx},{ty}");
+                    if(reference) Check(Math.Abs(ox-x/2.0)<=1 && Math.Abs(oy-y/2.0)<=1,"Unexpected baseline");
                     else {
-                        Check(!drawn,"App overlay still enabled");
-                        if ((state.flags & 1)!=0)
-                            Check(state.cursor!=IntPtr.Zero,"No native cursor handle");
-                        else {
-                            Check(state.flags==2 && control[step==0?0:1]==2,"Cursor missing with magnification only");
-                            Console.WriteLine("LIMIT: system cursor suppressed even without LumiZoom. Visibility needs a physical display.");
-                        }
-                        Check(Math.Abs(ox-x/2.0)<=1 && Math.Abs(oy-y/2.0)<=1,"Wrong offset for system cursor");
+                        Check(ox==tx && oy==ty,"Menu panned before midpoint or lagged");
+                        if(stationary)Check(bx==ox && by==oy,"Opening Start jumped");
                     }
                 }
+                Sample(x,y,true);
+                if(round==0){
+                    Sample(35,46);Sample(halfX-1,halfY-1);Sample(halfX,halfY);Sample(halfX+1,halfY);Sample(halfX+1,halfY+1);
+                }else{
+                    Sample(w-36,h-47);Sample(w-halfX+1,h-halfY+1);Sample(w-halfX,h-halfY);Sample(w-halfX-1,h-halfY);Sample(w-halfX-1,h-halfY-1);
+                }
+                if(round==0)CheckStartHover(w,h);
+                Sample(35,h-46);
+                Sample(halfX,h-halfY);
+                Sample(halfX+1,h-halfY-1);
+                Sample(35,h-46);
             }
             finally { if(IsStartFocus()) Win(); }
             Pump(1600);
             Check(IsWindowVisible(overlay),"Arrow missing after Start");
             Check(MagGetFullscreenTransform(out var after,out var ax,out var ay) && after==2 &&
-                  ax==x-(w+2)/4 && ay==y-(h+2)/4,"Stable edges not restored");
+                ax==Math.Clamp(x-halfX,0,w/2) && ay==Math.Clamp(y-halfY,0,h/2),"Wrong offset after Start");
         }
-        Console.WriteLine(reference?"PASS baseline retained the drawn arrow under Start":"PASS native fallback with stationary and moving mouse in Start, restored edge tracking twice");
+        Console.WriteLine(reference?"PASS previous proportional movement reproduced":"PASS centered Start, 20 checks, independent axes and native cursor mode");
     }
 }

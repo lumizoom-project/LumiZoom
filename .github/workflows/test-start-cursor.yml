@@ -1,7 +1,7 @@
-name: Check the native mouse pointer in Start
+name: Test stable panning and the native mouse pointer in Start
 on:
   push:
-    branches: [test/rc62-start-cursor]
+    branches: [test/rc64-start-edges]
 permissions:
   contents: read
 jobs:
@@ -28,18 +28,19 @@ jobs:
           $os=Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
           Write-Host "OS $($os.ProductName) $($os.CurrentBuild).$($os.UBR)"
           @{sdk=@{version='10.0.405';rollForward='disable'}} | ConvertTo-Json | Set-Content global.json
+          & ./packaging/Test-StableEdges.ps1
           dotnet build tests/Edges/Probe.csproj -c Release -o "$env:RUNNER_TEMP\edge-probe"
           if ($LASTEXITCODE) {throw 'Probe failed to build'}
           if ('${{ matrix.mode }}' -eq 'candidate') {
             dotnet publish LumiZoom.csproj -c Release -r win-x64 --self-contained true -p:SourceRevisionId=$env:GITHUB_SHA -o "$env:RUNNER_TEMP\app"
             if ($LASTEXITCODE) {throw 'Preview failed to build'}
           }
-      - name: Fetch RC6.2 source
+      - name: Fetch the previous Start trial
         if: matrix.mode == 'reference'
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: bb231b78e5d360cbd59c1058c748a910708254af
+          ref: 23b47f5571093d9d6ac5e69c14795039afa01243
           path: reference
       - name: Open Windows Start twice during magnification without clicking in it
         shell: pwsh
@@ -47,17 +48,17 @@ jobs:
           $ErrorActionPreference='Stop'
           $mode='${{ matrix.mode }}'
           $exe="$env:RUNNER_TEMP\app\LumiZoom.exe"
-          $log="$env:LOCALAPPDATA\LumiZoom\StartTest"
+          $log="$env:LOCALAPPDATA\LumiZoom\RC6"
           if ($mode -eq 'reference') {
-            dotnet publish reference/LumiZoom.csproj -c Release -r win-x64 --self-contained true -p:SourceRevisionId=bb231b78e5d360cbd59c1058c748a910708254af -o "$env:RUNNER_TEMP\app"
+            dotnet publish reference/LumiZoom.csproj -c Release -r win-x64 --self-contained true -p:SourceRevisionId=23b47f5571093d9d6ac5e69c14795039afa01243 -o "$env:RUNNER_TEMP\app"
             if ($LASTEXITCODE) {throw 'Reference failed to build'}
-            if ((Get-FileHash $exe).Hash -ne '1E6B02311D51D3F435100675B8EAA5CCAB8BB43A579B6614E3BF358A71CF723C') {throw 'Wrong reference'}
-            $log="$env:LOCALAPPDATA\LumiZoom\RC6"
+            if ((Get-FileHash $exe).Hash -ne 'F52819D09C086D1289D5F15CD888D9CCEBD5C5F903B3930BC513D0FCEAC0E550') {throw 'Wrong reference'}
+            $log="$env:LOCALAPPDATA\LumiZoom\StartTest"
           }
           Write-Host "EXE SHA256 $((Get-FileHash $exe).Hash)"
           dotnet "$env:RUNNER_TEMP\edge-probe\Probe.dll" control
           if ($LASTEXITCODE) {throw 'Failed unmagnified control'}
-          $app=Start-Process -FilePath $exe -PassThru
+          $app=Start-Process -FilePath $exe -WindowStyle Hidden -PassThru
           try {
             Start-Sleep -Seconds 6
             & ./packaging/Test-Desktop.ps1 -App $app -ExpectedExe $exe -LogFolder $log -StartTest $mode
