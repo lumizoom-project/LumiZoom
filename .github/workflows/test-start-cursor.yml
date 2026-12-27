@@ -58,7 +58,8 @@ jobs:
           Write-Host "EXE SHA256 $((Get-FileHash $exe).Hash)"
           dotnet "$env:RUNNER_TEMP\edge-probe\Probe.dll" control
           if ($LASTEXITCODE) {throw 'Failed unmagnified control'}
-          $app=Start-Process -FilePath $exe -WindowStyle Hidden -PassThru
+          # The interactive settings window is the subject of the desktop test.
+          $app=Start-Process -FilePath $exe -PassThru
           try {
             Start-Sleep -Seconds 6
             & ./packaging/Test-Desktop.ps1 -App $app -ExpectedExe $exe -LogFolder $log -StartTest $mode
