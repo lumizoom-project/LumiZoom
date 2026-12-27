@@ -15,6 +15,7 @@ sealed partial class TrayContext
     ZoomPointer? edgePointer;
     readonly ShellPointer shellPointer = new();
     bool edgeUnavailable;
+    int restoreRetries;
 
     void OnHotkey(int id)
     {
@@ -57,7 +58,13 @@ sealed partial class TrayContext
 
     void Tick()
     {
-        if (exiting || (!enabled && !animating)) return;
+        if (exiting) return;
+        if (!enabled && !animating)
+        {
+            // Retry only a failed restore of a cursor we hid ourselves.
+            if (edgePointer?.ReleasePointer() != false || --restoreRetries <= 0) timer.Stop();
+            return;
+        }
         if (animating)
         {
             double t = animationMs <= 0 ? 1 : Math.Clamp((DateTime.UtcNow - animationStart).TotalMilliseconds / animationMs, 0, 1);
@@ -81,7 +88,9 @@ sealed partial class TrayContext
         // rendering independently of the viewport, including the exit delay.
         const int MonitorCount = 80;
         bool centered = !edgeUnavailable && level > 1f && Native.GetSystemMetrics(MonitorCount) == 1;
-        bool drawPointer = centered && !shellPointer.UseNative(p.X, p.Y);
+        // Once Windows is drawing the pointer, never take it back during zoom-out.
+        bool drawPointer = centered && (enabled || edgePointer?.HidingSystemCursor == true)
+            && !shellPointer.UseNative(p.X, p.Y);
         if (drawPointer)
         {
             edgePointer ??= new ZoomPointer();
@@ -121,10 +130,16 @@ sealed partial class TrayContext
     void ResetZoom(string? message = null)
     {
         timer.Stop();
-        edgePointer?.ReleasePointer();
         enabled = animating = false;
         halo.Hide();
-        if (ownsZoom && !Native.MagSetFullscreenTransform(1, 0, 0))
+        bool reset = !ownsZoom || Native.MagSetFullscreenTransform(1, 0, 0);
+        // Restore after the last transform, even if Windows rejected it.
+        if (edgePointer?.ReleasePointer() == false && !exiting)
+        {
+            restoreRetries = 3;
+            timer.Start();
+        }
+        if (!reset)
         {
             // Keep Esc registered for another attempt.
             ReportProblem(L("Nie udało się wrócić do 100%. Naciśnij Esc ponownie."));

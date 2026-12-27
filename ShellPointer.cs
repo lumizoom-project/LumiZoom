@@ -5,7 +5,7 @@ using System.Text;
 
 namespace LumiZoom;
 
-// Start and Search can be presented above ordinary topmost windows.
+// Start, Search and the taskbar can be presented above ordinary topmost windows.
 // Use the real Windows pointer there. Keep viewport policy in CursorZoom.
 internal sealed class ShellPointer
 {
@@ -16,7 +16,7 @@ internal sealed class ShellPointer
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     static extern int GetClassName(nint window, StringBuilder value, int capacity);
 
-    sealed class Surface
+    sealed class Surface(bool underPointer)
     {
         nint last;
         int lastPid;
@@ -34,6 +34,12 @@ internal sealed class ShellPointer
             GetClassName(hwnd, cls, cls.Capacity);
             var name = cls.ToString();
             if (name == "#32768") return native = true;
+            // Explorer owns both ordinary folders and shell surfaces. Use
+            // the root under the pointer, independent of taskbar placement.
+            // A focused taskbar alone must not lock the entire desktop.
+            if (underPointer && name is ("Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or
+                "NotifyIconOverflowWindow" or "TopLevelWindowForOverflowXamlIsland" or
+                "TaskListThumbnailWnd")) return native = true;
             try
             {
                 // Check the host only when a surface changes. Never inspect
@@ -51,7 +57,7 @@ internal sealed class ShellPointer
         }
     }
 
-    readonly Surface foreground = new(), pointed = new();
+    readonly Surface foreground = new(false), pointed = new(true);
     long holdUntil;
 
     internal bool UseNative(int x, int y)

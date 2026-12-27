@@ -11,6 +11,7 @@ internal sealed class ZoomPointer : Form
 {
     const int Hot = 2;
     bool hidden;
+    internal bool HidingSystemCursor => hidden;
     static readonly Point[] Arrow = {
         new(Hot, Hot), new(Hot, 23), new(8, 17), new(13, 27),
         new(18, 24), new(13, 15), new(22, 15)
@@ -68,7 +69,7 @@ internal sealed class ZoomPointer : Form
         return true;
     }
 
-    internal void ReleasePointer()
+    internal bool ReleasePointer()
     {
         if (hidden)
         {
@@ -76,6 +77,7 @@ internal sealed class ZoomPointer : Form
             StartupLog.Record(hidden ? "edge-pointer-restore-failed" : "edge-pointer-off");
         }
         if (Visible) Hide();
+        return !hidden;
     }
 
     protected override void Dispose(bool disposing)

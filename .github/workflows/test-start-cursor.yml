@@ -1,4 +1,4 @@
-name: Test stable panning and the native mouse pointer in Start
+name: Test stable panning and the native mouse pointer in Start and on the taskbar
 on:
   push:
     branches: [test/rc64-start-edges]
@@ -40,9 +40,9 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: 23b47f5571093d9d6ac5e69c14795039afa01243
+          ref: ec26c45c78c8e0bb4dd27d34fa630225450546a7
           path: reference
-      - name: Open Windows Start twice during magnification without clicking in it
+      - name: Check Start in both orders and six stationary taskbar cycles
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
@@ -50,10 +50,9 @@ jobs:
           $exe="$env:RUNNER_TEMP\app\LumiZoom.exe"
           $log="$env:LOCALAPPDATA\LumiZoom\RC6"
           if ($mode -eq 'reference') {
-            dotnet publish reference/LumiZoom.csproj -c Release -r win-x64 --self-contained true -p:SourceRevisionId=23b47f5571093d9d6ac5e69c14795039afa01243 -o "$env:RUNNER_TEMP\app"
+            dotnet publish reference/LumiZoom.csproj -c Release -r win-x64 --self-contained true -p:SourceRevisionId=ec26c45c78c8e0bb4dd27d34fa630225450546a7 -o "$env:RUNNER_TEMP\app"
             if ($LASTEXITCODE) {throw 'Reference failed to build'}
-            if ((Get-FileHash $exe).Hash -ne 'F52819D09C086D1289D5F15CD888D9CCEBD5C5F903B3930BC513D0FCEAC0E550') {throw 'Wrong reference'}
-            $log="$env:LOCALAPPDATA\LumiZoom\StartTest"
+            if ((Get-FileHash $exe).Hash -ne '326BDF9822FD00DD5B506EED327D8A17463081D4780633E53E48F8AEA2B4DDF0') {throw 'Wrong reference'}
           }
           Write-Host "EXE SHA256 $((Get-FileHash $exe).Hash)"
           dotnet "$env:RUNNER_TEMP\edge-probe\Probe.dll" control

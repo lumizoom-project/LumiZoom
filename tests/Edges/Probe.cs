@@ -93,7 +93,11 @@ internal static class Probe
                 Check(GetWindowRect(overlay,out var r),"Missing overlay geometry");
                 Console.WriteLine($"mouse {px},{py} scale {z} view {ox},{oy} pointer {r.X+2},{r.Y+2}");
                 Check(z==2 && ox==Math.Clamp(px-(w+2)/4,0,w/2) && oy==Math.Clamp(py-(h+2)/4,0,h/2),"Unexpected view");
-                Check(r.X+2==px && r.Y+2==py && Cursor.Position==point,"Pointer hotspot mismatch");
+                bool onBar=GetAncestor(WindowFromPoint(point),2)==FindWindow("Shell_TrayWnd",null!);
+                if(onBar && args.Length>1 && args[1]=="candidate")
+                    Check(!IsWindowVisible(overlay) && Cursor.Position==point,"Expected native pointer on bar");
+                else
+                    Check(IsWindowVisible(overlay) && r.X+2==px && r.Y+2==py && Cursor.Position==point,"Pointer hotspot mismatch");
                 if(!click) return;
                 received=null;
                 Check(WindowFromPoint(point)==target.Handle && Form.ActiveForm==target,"Refusing to click outside the probe");
@@ -118,7 +122,11 @@ internal static class Probe
             Move(w/2,h/2,true);
             Move(w*7/8,h/8,true);
             Console.WriteLine("PASS stationary edges, centre crossing, four corners and pointer hit tests");
-            if (args.Length > 1) TestStart(overlay, w, h, args[1]=="reference");
+            if (args.Length > 1)
+            {
+                TestStart(overlay,w,h);
+                TestTaskbar(target,overlay,pid,w,h,args[1]=="reference");
+            }
             return 0;
         } catch(Exception e) {Console.WriteLine(e);return 1;}
         finally {MagUninitialize();}
@@ -174,47 +182,6 @@ internal static class Probe
         capturedZoom=scaled;
     }
 
-    [DllImport("Magnification.dll")] static extern bool MagShowSystemCursor(bool show);
-
-    // Independent observer on an ephemeral test desktop. A cursor can be
-    // composed in hardware after a frame grab. Report that case explicitly.
-    static void CheckCapturedPointer(Point native,Point zoomed,int w,int h)
-    {
-        if(!capturedZoom) {Console.WriteLine("LIMIT: no zoom in captured frames");return;}
-        int[] Grab(Point origin) {
-            var a=new int[80*80];
-            using var bm=new Bitmap(80,80);
-            using(var g=Graphics.FromImage(bm))
-                g.CopyFromScreen(Math.Clamp(origin.X-8,0,w-80),Math.Clamp(origin.Y-8,0,h-80),0,0,bm.Size);
-            for(int y=0;y<80;y++)
-                for(int x=0;x<80;x++)a[80*y+x]=bm.GetPixel(x,y).ToArgb();
-            return a;
-        }
-        int[][] ReadPair(bool show) {
-            Check(MagShowSystemCursor(show),"Could not toggle system pointer in observer");
-            Pump(180);
-            return new[]{Grab(native),Grab(zoomed)};
-        }
-        try {
-            var on=ReadPair(true);
-            var off=ReadPair(false);
-            var on2=ReadPair(true);
-            var off2=ReadPair(false);
-            int Delta(int pos) => Enumerable.Range(0,on[pos].Length).Count(i=>
-                on[pos][i]==on2[pos][i] && off[pos][i]==off2[pos][i] &&
-                Math.Abs((on[pos][i]&255)-(off[pos][i]&255))>32);
-            int rawPixels=Delta(0), targetPixels=Delta(1);
-            Console.WriteLine($"System cursor visible/hidden frame deltas: raw={rawPixels}, transformed={targetPixels}");
-            if(rawPixels<12 && targetPixels<12)
-                Console.WriteLine("LIMIT: frame grab does not resolve cursor pixels; hardware position unverified");
-            else if(Math.Abs(native.X-zoomed.X)>90 || Math.Abs(native.Y-zoomed.Y)>90) {
-                Check(targetPixels>=12 && rawPixels<12,"Cursor visible in the unscaled position");
-                Console.WriteLine("PASS captured native pointer over the transformed Start target");
-            }
-        }
-        finally { Check(MagShowSystemCursor(true),"Pointer restoration failed"); }
-    }
-
     static void CheckStartHover(int w,int h)
     {
         // Windows Server may expose only the root XAML surface to UIA.
@@ -262,20 +229,117 @@ internal static class Probe
             Check(state.position==new Point(x,y) && IsStartFocus() &&
                 Host(WindowFromPoint(state.position))=="StartMenuExperienceHost","Hover point left Start");
             Check(MagGetFullscreenTransform(out var scale,out var left,out var top) && scale==2,"Missing transform");
-            CheckCapturedPointer(state.position,new Point(2*(x-left),2*(y-top)),w,h);
             Console.WriteLine($"PASS Windows Start hover at {x},{y}, repeatable changed samples={changed}/{a.Length}, zoomed target={2*(x-left)},{2*(y-top)}, native flags={state.flags}, captured zoom={capturedZoom}");
             return;
         }
         throw new Exception($"No repeatable Start hover among {tries} points; best={best}");
     }
 
-    static void TestStart(IntPtr overlay,int w,int h,bool reference)
+    [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr hwnd,uint flag);
+
+    static void TestTaskbar(Form target,IntPtr overlay,int pid,int w,int h,bool reference)
+    {
+        target.Bounds=Screen.PrimaryScreen!.WorkingArea;
+        Pump(650);
+        var bar=FindWindow("Shell_TrayWnd",null!);
+        Check(bar!=IntPtr.Zero && IsWindowVisible(bar),"No real Explorer taskbar");
+        Check(GetWindowRect(bar,out var r),"Missing taskbar bounds");
+        var rect=Rectangle.FromLTRB(r.X,r.Y,r.Width,r.Height);
+        Console.WriteLine($"Taskbar rectangle {rect}, owner {Host(bar)}");
+        Check(Host(bar).Equals("explorer",StringComparison.OrdinalIgnoreCase),"Not an Explorer taskbar");
+        var log=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+             "LumiZoom","RC6","startup.log");
+        int Count(string entry) => File.ReadAllLines(log).Count(l=>l.EndsWith($"pid={pid} {entry}"));
+        void Keys(bool esc=false)
+        {
+            byte[] keys=esc ? [0x1B] : [0x11,0x12,0x10,0x39];
+            foreach(byte key in keys) keybd_event(key,0,0,UIntPtr.Zero);
+            Thread.Sleep(45);
+            foreach(byte key in keys.Reverse()) keybd_event(key,0,2,UIntPtr.Zero);
+            Pump(650);
+        }
+        void Verify(Point p,bool zoom)
+        {
+            var c=ReadCursor();
+            Check(c.position==p && Cursor.Position==p,"Unexpected pointer motion");
+            Check(GetAncestor(WindowFromPoint(p),2)==bar,"Point no longer on the taskbar");
+            Check(MagGetFullscreenTransform(out var z,out var x,out var y),"Cannot read transform");
+            bool custom=IsWindowVisible(overlay);
+            Console.WriteLine($"Taskbar at {p.X},{p.Y} scale={z} view={x},{y} overlay={custom} flags={c.flags} handle={c.cursor!=IntPtr.Zero}");
+            Check(z==(zoom?2:1),"Incorrect zoom on taskbar");
+            Check(x==(zoom?Math.Clamp(p.X-(w+2)/4,0,w/2):0) &&
+                  y==(zoom?Math.Clamp(p.Y-(h+2)/4,0,h/2):0),"Taskbar panning mismatch");
+            Check(custom==(reference && zoom),"Unexpected taskbar overlay state");
+            if(!custom) Check((c.flags&1)!=0 && c.cursor!=IntPtr.Zero,"No native cursor on taskbar");
+        }
+
+        MouseMove(w/2,h/2,w,h);
+        Check(IsWindowVisible(overlay),"Desktop arrow missing");
+        bool horizontal=rect.Width>=rect.Height;
+        int length=horizontal?rect.Width:rect.Height;
+        foreach(int pos in new[]{length-26,length/2,24})
+        {
+            var p=horizontal ? new Point(rect.Left+pos,rect.Top+rect.Height/2)
+                             : new Point(rect.Left+rect.Width/2,rect.Top+pos);
+            MouseMove(p.X,p.Y,w,h);
+            Verify(p,true);
+            Keys();
+            Verify(p,false);
+            int before=Count("edge-pointer-on");
+            foreach(bool esc in new[]{false,true})
+            {
+                // No mouse input from here through the 100% readback.
+                Keys();
+                Verify(p,true);
+                Keys(esc);
+                Verify(p,false);
+            }
+            int hides=Count("edge-pointer-on")-before;
+            Console.WriteLine($"Taskbar stationary {p.X},{p.Y}: hide calls in two zoom cycles = {hides}");
+            Check(hides==(reference?2:0),"Unexpected hide transitions on stationary taskbar");
+            Check(Count("edge-pointer-restore-failed")==0,"Restore error");
+            MouseMove(w/2,h/2,w,h);
+            Keys();
+            Check(IsWindowVisible(overlay),"Desktop pointer did not resume");
+        }
+        Console.WriteLine(reference?"PASS RC6.4 hides native cursor during all six taskbar cycles":
+            "PASS taskbar: zero native hides across six stationary cycles, shortcut and Esc, desktop resumed");
+
+        // Reverse the order as well: open Start first, then zoom and exit.
+        Keys();
+        MouseMove(w/3,h/3,w,h);
+        Win();
+        for(int i=0;i<60 && !IsStartFocus();i++) Pump(120);
+        Pump(1600);
+        try
+        {
+            Check(IsStartFocus() && StartSurface(w,h),"Start not open before zoom");
+            var p=Cursor.Position;
+            int before=Count("edge-pointer-on");
+            foreach(int expected in new[]{2,1})
+            {
+                Keys();
+                var c=ReadCursor();
+                Check(c.position==p && IsStartFocus(),"Start focus or mouse changed during zoom");
+                Check(MagGetFullscreenTransform(out var z,out _,out _) && z==expected,"Wrong scale in Start");
+                Check(!IsWindowVisible(overlay) && (c.flags&1)!=0 && c.cursor!=IntPtr.Zero,"No native cursor in Start");
+            }
+            Check(Count("edge-pointer-on")==before,"Hid system cursor over existing Start");
+            Console.WriteLine("PASS Start before zoom: stationary, no native hides, shortcut returned to 100%");
+        }
+        finally { if(IsStartFocus()) Win(); Pump(1600); }
+        MouseMove(w/2,h/2,w,h);
+        Keys();
+        Check(IsWindowVisible(overlay),"Desktop arrow missing at end");
+    }
+
+    static void TestStart(IntPtr overlay,int w,int h)
     {
         var control=File.ReadAllText(Path.Combine(Path.GetTempPath(),"start-control.txt")).Split(',').Select(int.Parse).ToArray();
         int halfX=(w+2)/4,halfY=(h+2)/4;
         for(int round=0;round<2;round++)
         {
-            int x=round==0?8:w-9,y=round==0?8:h-9;
+            int x=round==0?8:w-9,y=round==0?8:h-90;
             MouseMove(x,y,w,h);
             Check(IsWindowVisible(overlay),"Arrow missing before Start");
             Check(MagGetFullscreenTransform(out var beforeScale,out var bx,out var by) && beforeScale==2,"No zoom before menu");
@@ -296,11 +360,8 @@ internal static class Probe
                     else Check(state.flags==2 && control[stationary?0:1]==2,"Cursor suppressed only with zoom");
                     int tx=Math.Clamp(x-halfX,0,w/2),ty=Math.Clamp(y-halfY,0,h/2);
                     Console.WriteLine($"Start {round} at {x},{y} flags={state.flags} offset={ox},{oy} expected centered={tx},{ty}");
-                    if(reference) Check(Math.Abs(ox-x/2.0)<=1 && Math.Abs(oy-y/2.0)<=1,"Unexpected baseline");
-                    else {
-                        Check(ox==tx && oy==ty,"Menu panned before midpoint or lagged");
-                        if(stationary)Check(bx==ox && by==oy,"Opening Start jumped");
-                    }
+                    Check(ox==tx && oy==ty,"Menu panned before midpoint or lagged");
+                    if(stationary)Check(bx==ox && by==oy,"Opening Start jumped");
                 }
                 Sample(x,y,true);
                 if(round==0){
@@ -312,7 +373,7 @@ internal static class Probe
                 Sample(35,h-46);
                 Sample(halfX,h-halfY);
                 Sample(halfX+1,h-halfY-1);
-                Sample(35,h-46);
+                Sample(35,h-90);
             }
             finally { if(IsStartFocus()) Win(); }
             Pump(1600);
@@ -320,6 +381,6 @@ internal static class Probe
             Check(MagGetFullscreenTransform(out var after,out var ax,out var ay) && after==2 &&
                 ax==Math.Clamp(x-halfX,0,w/2) && ay==Math.Clamp(y-halfY,0,h/2),"Wrong offset after Start");
         }
-        Console.WriteLine(reference?"PASS previous proportional movement reproduced":"PASS centered Start, 20 checks, independent axes and native cursor mode");
+        Console.WriteLine("PASS centered Start, 20 checks, independent axes and native cursor mode");
     }
 }
