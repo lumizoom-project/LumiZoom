@@ -174,6 +174,47 @@ internal static class Probe
         capturedZoom=scaled;
     }
 
+    [DllImport("Magnification.dll")] static extern bool MagShowSystemCursor(bool show);
+
+    // Independent observer on an ephemeral test desktop. A cursor can be
+    // composed in hardware after a frame grab. Report that case explicitly.
+    static void CheckCapturedPointer(Point native,Point zoomed,int w,int h)
+    {
+        if(!capturedZoom) {Console.WriteLine("LIMIT: no zoom in captured frames");return;}
+        int[] Grab(Point origin) {
+            var a=new int[80*80];
+            using var bm=new Bitmap(80,80);
+            using(var g=Graphics.FromImage(bm))
+                g.CopyFromScreen(Math.Clamp(origin.X-8,0,w-80),Math.Clamp(origin.Y-8,0,h-80),0,0,bm.Size);
+            for(int y=0;y<80;y++)
+                for(int x=0;x<80;x++)a[80*y+x]=bm.GetPixel(x,y).ToArgb();
+            return a;
+        }
+        int[][] ReadPair(bool show) {
+            Check(MagShowSystemCursor(show),"Could not toggle system pointer in observer");
+            Pump(180);
+            return new[]{Grab(native),Grab(zoomed)};
+        }
+        try {
+            var on=ReadPair(true);
+            var off=ReadPair(false);
+            var on2=ReadPair(true);
+            var off2=ReadPair(false);
+            int Delta(int pos) => Enumerable.Range(0,on[pos].Length).Count(i=>
+                on[pos][i]==on2[pos][i] && off[pos][i]==off2[pos][i] &&
+                Math.Abs((on[pos][i]&255)-(off[pos][i]&255))>32);
+            int rawPixels=Delta(0), targetPixels=Delta(1);
+            Console.WriteLine($"System cursor visible/hidden frame deltas: raw={rawPixels}, transformed={targetPixels}");
+            if(rawPixels<12 && targetPixels<12)
+                Console.WriteLine("LIMIT: frame grab does not resolve cursor pixels; hardware position unverified");
+            else if(Math.Abs(native.X-zoomed.X)>90 || Math.Abs(native.Y-zoomed.Y)>90) {
+                Check(targetPixels>=12 && rawPixels<12,"Cursor visible in the unscaled position");
+                Console.WriteLine("PASS captured native pointer over the transformed Start target");
+            }
+        }
+        finally { Check(MagShowSystemCursor(true),"Pointer restoration failed"); }
+    }
+
     static void CheckStartHover(int w,int h)
     {
         // Windows Server may expose only the root XAML surface to UIA.
@@ -221,6 +262,7 @@ internal static class Probe
             Check(state.position==new Point(x,y) && IsStartFocus() &&
                 Host(WindowFromPoint(state.position))=="StartMenuExperienceHost","Hover point left Start");
             Check(MagGetFullscreenTransform(out var scale,out var left,out var top) && scale==2,"Missing transform");
+            CheckCapturedPointer(state.position,new Point(2*(x-left),2*(y-top)),w,h);
             Console.WriteLine($"PASS Windows Start hover at {x},{y}, repeatable changed samples={changed}/{a.Length}, zoomed target={2*(x-left)},{2*(y-top)}, native flags={state.flags}, captured zoom={capturedZoom}");
             return;
         }
