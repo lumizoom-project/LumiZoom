@@ -1,5 +1,7 @@
 # Changelog / Historia zmian
 
+**Recommended pre-release / Zalecana wersja przedpremierowa** · [LumiZoom RC6.1 · Windows x64 · 1.0.0.16](https://github.com/lumizoom-project/LumiZoom/releases/tag/v1.0.0-rc.6.1)
+
 ## [1.0.0 RC6.2](https://github.com/lumizoom-project/LumiZoom/releases/tag/v1.0.0-rc.6.2) · 1.0.0.18
 
 ### English

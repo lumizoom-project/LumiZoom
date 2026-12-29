@@ -8,23 +8,19 @@
 
 LumiZoom is a free, open-source screen magnifier for Windows. Use one shortcut to zoom in, read small text under the pointer and return to the whole desktop. It is designed for people with low vision and older computer users.
 
-**[Download LumiZoom RC6.2 for Windows x64](https://github.com/lumizoom-project/LumiZoom/releases/download/v1.0.0-rc.6.2/LumiZoom-RC6.2-Setup-x64.exe)** · [Release notes](https://github.com/lumizoom-project/LumiZoom/releases/tag/v1.0.0-rc.6.2) · [SHA-256 checksum](https://github.com/lumizoom-project/LumiZoom/releases/download/v1.0.0-rc.6.2/SHA256SUMS.txt)
+## Recommended pre-release
 
-Pre-release **1.0.0.18** supports Windows 10 version 1809 or later and Windows 11. Setup includes .NET and installs for the current user without administrator access, UIAccess or certificate installation.
+**[Download LumiZoom RC6.1 for Windows x64](https://github.com/lumizoom-project/LumiZoom/releases/download/v1.0.0-rc.6.1/LumiZoom-RC6.1-Setup-x64.exe)** · [Release notes](https://github.com/lumizoom-project/LumiZoom/releases/tag/v1.0.0-rc.6.1) · [SHA-256 checksum](https://github.com/lumizoom-project/LumiZoom/releases/download/v1.0.0-rc.6.1/SHA256SUMS.txt)
 
-Before updating, right-click the LumiZoom tray icon and choose **Close**. Install RC6.2 over RC6 to keep your saved RC6 shortcuts and profiles.
+LumiZoom RC6.1 (build **1.0.0.16**) supports Windows 10 version 1809 or later and Windows 11. Setup includes .NET and installs for the current user without administrator access, UIAccess or certificate installation.
 
-## What's new in RC6.2
-
-On one monitor, move from the bottom edge to the clock and the date stays in view. Panning starts when the pointer reaches the middle of the magnified view. Each axis moves independently.
-
-In this mode LumiZoom draws a fixed arrow at the click point. Multiple monitors and systems where the arrow is unavailable keep the RC6.1 tracking behaviour. The video below shows the earlier RC6 release.
+If LumiZoom is running, right-click its tray icon and choose **Close**. Install RC6.1 in the same folder to keep your RC6 shortcuts and profiles. Open **About LumiZoom** to check that the version reads **1.0 RC6.1**.
 
 ## See LumiZoom RC6 in action
 
 https://github.com/user-attachments/assets/5c4e4523-5c1e-471f-ba87-10e46dfc2ab6
 
-**25 seconds · [Polski](README.pl.md#lumizoom-rc6-w-działaniu) · [RC6.2 release](https://github.com/lumizoom-project/LumiZoom/releases/tag/v1.0.0-rc.6.2)**
+**25 seconds · [Polski](README.pl.md#lumizoom-rc6-w-działaniu) · [RC6.1 release](https://github.com/lumizoom-project/LumiZoom/releases/tag/v1.0.0-rc.6.1)**
 
 The desktop zooms to 200% and follows the pointer across a folder of photos. Pressing the same shortcut again brings the whole desktop back into view. The video also shows how to highlight the pointer and switch between light and dark themes.
 
@@ -38,7 +34,7 @@ The video uses a custom **Ctrl + F8** shortcut. RC6 starts with **Ctrl + Alt + S
 
 Startup is off by default. To turn it off again, switch it back and select **Save**. **Cancel** keeps the previous setting. If Windows blocks startup, check **Settings → Apps → Startup**.
 
-![RC6.2 Controls with the Start with Windows switch off](docs/rc6/controls-en.png)
+![RC6.1 Controls with the Start with Windows switch off](docs/rc6/controls-en.png)
 
 ## Everyday controls
 
@@ -46,19 +42,21 @@ Startup is off by default. To turn it off again, switch it back and select **Sav
 - Assign the mouse wheel or mouse buttons to adjust magnification. Choose saved profiles from the tray menu.
 - Choose a pointer highlight colour and opacity, a theme and a text size. The interface supports eight languages.
 
-RC6.2 is designed for mouse and keyboard input. Zoom enlarges the image while physical click targets keep their original size. Touch and pen input are unsupported.
+RC6.1 is designed for mouse and keyboard input. Zoom enlarges the image while physical click targets keep their original size. Touch and pen input are unsupported.
 
 ## Download and code signing
 
-The installer is unsigned. Windows may show a SmartScreen warning. Keep Windows security protections enabled. Download from [GitHub Releases](https://github.com/lumizoom-project/LumiZoom/releases). In PowerShell, run `Get-FileHash .\LumiZoom-RC6.2-Setup-x64.exe -Algorithm SHA256` and compare the result with [SHA256SUMS.txt](https://github.com/lumizoom-project/LumiZoom/releases/download/v1.0.0-rc.6.2/SHA256SUMS.txt).
+The installer is unsigned. Windows may show a SmartScreen warning. Keep Windows security protections enabled. Download from [the RC6.1 release page](https://github.com/lumizoom-project/LumiZoom/releases/tag/v1.0.0-rc.6.1). In PowerShell, run `Get-FileHash .\LumiZoom-RC6.1-Setup-x64.exe -Algorithm SHA256` and compare the result with [SHA256SUMS.txt](https://github.com/lumizoom-project/LumiZoom/releases/download/v1.0.0-rc.6.1/SHA256SUMS.txt).
 
-[Changelog](CHANGELOG.md) · [Previous RC6.1 release](https://github.com/lumizoom-project/LumiZoom/releases/tag/v1.0.0-rc.6.1) · [Report an issue](https://github.com/lumizoom-project/LumiZoom/issues)
+[Changelog](CHANGELOG.md) · [Previous RC6 release](https://github.com/lumizoom-project/LumiZoom/releases/tag/v1.0.0-rc.6) · [Report an issue](https://github.com/lumizoom-project/LumiZoom/issues)
 
-## Building RC6.2
+## Building RC6.1
 
-1. Check out [the v1.0.0-rc.6.2 source](https://github.com/lumizoom-project/LumiZoom/tree/v1.0.0-rc.6.2). Use .NET SDK 10.0.405, PowerShell 7 and Inno Setup 7.1.1 x64.
+The `main` branch contains older application code. Use the release tag below to build the recommended version.
+
+1. Check out [the v1.0.0-rc.6.1 source](https://github.com/lumizoom-project/LumiZoom/tree/v1.0.0-rc.6.1). Use .NET SDK 10.0.405, PowerShell 7 and Inno Setup 7.1.1 x64.
 2. Run `dotnet publish LumiZoom.csproj -c Release -r win-x64 --self-contained true -o app-publish`.
-3. Use `packaging/rc6-setup/Build-Setup.ps1` as shown in the [GitHub Actions workflow](https://github.com/lumizoom-project/LumiZoom/blob/v1.0.0-rc.6.2/.github/workflows/rc6-setup-test.yml). The root `LumiZoom.iss` belongs to an older release.
+3. Use `packaging/rc6-setup/Build-Setup.ps1` as shown in the [GitHub Actions workflow](https://github.com/lumizoom-project/LumiZoom/blob/v1.0.0-rc.6.1/.github/workflows/rc6-setup-test.yml). The root `LumiZoom.iss` belongs to an older release.
 
 ## Privacy
 
